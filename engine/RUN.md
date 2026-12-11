@@ -12,6 +12,7 @@ Supabase project `yebqfyuqxzejkpxtktdh`. Buffer org `6b1c420df7898ed910a5f3b0` (
 - Assets with `source = 'bosso'` are brand footage: never caption them as a South Jersey job, never use the `location` concept with them.
 - Assets with `source = 'unknown'` or `people = true` or `status <> 'active'` are never posted.
 - REPEAT RULES (3 posts a day):
+  - NEW ONLY (Eric, 2026-12-11): never use an asset with `meta->>'posted_before' = 'true'` (same house/shoot already on FB/IG before the engine) or any asset with a content_posts row created_by in ('eric','buffer-import'). Only use assets with no 'posted'/'scheduled' row on ANY platform until fewer than 10 such fresh assets remain; then tell Eric in the run summary that new footage is needed before falling back to the 45-day rule.
   - Never use the same asset twice on the same day, on any platform.
   - Never use two assets from the same house/shoot on the same day: same `scene`, or titles sharing the same shoot prefix (e.g. `_DSC98..`, `20250120200655_`, `IMG_678x ranch`), count as one house.
   - An asset can come back on the same platform only after 45 days, and only in a different format or with a different headline/crop than its last use. Prefer never-posted assets first.
