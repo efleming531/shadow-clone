@@ -1,0 +1,17 @@
+name: posted-thumbs
+on:
+  push:
+    branches: [yuzu-ad-media]
+    paths: [drive-import/posted_urls.txt]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: yuzu-ad-media}
+      - run: python3 drive-import/fetch_posted.py
+      - run: |
+          git config user.name drive-import-bot && git config user.email bot@users.noreply.github.com
+          git add library/posted_thumbs && git commit -m "posted thumbnails" && git push origin HEAD:yuzu-ad-media
