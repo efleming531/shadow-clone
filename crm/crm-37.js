@@ -82,3 +82,18 @@
   // refresh the label once leads have loaded / change
   const _ra=renderAll;renderAll=function(){const r=_ra.apply(this,arguments);try{label();if(open)pop()}catch(e){}return r};
 })();
+
+/* ---------- Marketing pipeline: "Not interested" stage (Dec 11 2026) ----------
+   Added between Unqualified and Lost. Counts as dead in the setter's "My leads" view.
+   After registering the stage, leads are reloaded so any lead already in it isn't reset by the first load. */
+(function(){
+  if(typeof PIPES==="undefined"||!PIPES.marketing||typeof ST==="undefined"||ST.m_notint)return;
+  const s={k:"m_notint",n:"Not interested",c:"#c9776a",p:"marketing"};
+  const arr=PIPES.marketing.stages,i=arr.findIndex(x=>x.k==="m_lost");
+  arr.splice(i<0?arr.length:i,0,{k:s.k,n:s.n,c:s.c});
+  ALL.push(s);ST[s.k]=s;
+  if(typeof OUTCOMES!=="undefined"&&!OUTCOMES.some(o=>o[0]==="notint"))OUTCOMES.splice(OUTCOMES.length-1,0,["notint","Not interested","m_notint"]);
+  if(typeof outcome==="function"){const _o=outcome;outcome=function(l,o){if(o==="notint"){put(l,"m_notint");if(l.st.sales&&!WON.has(l.st.sales))put(l,"s_lost","not interested");return}return _o(l,o)}}
+  if(typeof mineStage==="function"){const _m=mineStage;mineStage=function(l){const r=_m(l);return l.st&&l.st.marketing==="m_notint"&&(r==="x_new"||r==="x_sched"||r==="x_noshow")?"x_dead":r}}
+  if(typeof loadAll==="function"&&typeof me!=="undefined"&&me)loadAll();
+})();
