@@ -1,6 +1,7 @@
 # Yuzu content engine — run playbook
 
-One run = one post (FB + IG). Twice a day: 9:30am and 6:30pm ET.
+One run = one post (FB + IG). Three a day: 8:43am (am), 12:43pm (mid), 6:43pm (pm) ET.
+Slot mix: am = headline_static (photo + headline), mid = photo (clean photo, short caption) or headline_static, pm = clip_reel (video). If no fitting clip exists, pm falls back to headline_static.
 Supabase project `yebqfyuqxzejkpxtktdh`. Buffer org `6b1c420df7898ed910a5f3b0` (account timezone America/New_York).
 
 ## Hard rules (never break)
@@ -10,7 +11,12 @@ Supabase project `yebqfyuqxzejkpxtktdh`. Buffer org `6b1c420df7898ed910a5f3b0` (
 - Copy says "we", never "I".
 - Assets with `source = 'bosso'` are brand footage: never caption them as a South Jersey job, never use the `location` concept with them.
 - Assets with `source = 'unknown'` or `people = true` or `status <> 'active'` are never posted.
-- Never post the same asset to the same platform twice. Never post the same headline twice within 14 days.
+- REPEAT RULES (3 posts a day):
+  - Never use the same asset twice on the same day, on any platform.
+  - Never use two assets from the same house/shoot on the same day: same `scene`, or titles sharing the same shoot prefix (e.g. `_DSC98..`, `20250120200655_`, `IMG_678x ranch`), count as one house.
+  - An asset can come back on the same platform only after 45 days, and only in a different format or with a different headline/crop than its last use. Prefer never-posted assets first.
+  - Never reuse a headline within 14 days. Never post the same concept three times in one day.
+  - At most 2 of the 3 daily posts may be Bosso brand footage when our own (source='yuzu') assets that pass these rules exist.
 
 ## 0. Start the run
 Insert into `automation_runs` (automation_id `content-engine`, status `running`, started_at now()) and keep its id.
@@ -31,7 +37,7 @@ Morning run alternates video/photo; evening run prefers video (clip_reel).
 Use `content_ideas` (status active) for the chosen concept: pick the highest `score` (null = 0), tie-break by fewest `uses`, skipping headlines used in the last 14 days in `content_posts`.
 
 ## 3. Pick the asset
-From `content_assets` where status='active', people=false, source in ('yuzu','bosso'), concepts contains the concept (fall back to any concept tag that fits the idea), and the asset has NOT been posted on the target platform (`content_posts` with that asset_id/platform and status in ('draft','scheduled','posted')).
+From `content_assets` where status='active', people=false, source in ('yuzu','bosso'), concepts contains the concept (fall back to any concept tag that fits the idea), and the asset passes the REPEAT RULES above (check `content_posts` rows with status in ('draft','scheduled','posted')).
 Prefer `yuzu` over `bosso`. Prefer `kind='clip'` for clip_reel, `kind='photo'` for photo/headline_static. Ad files (`kind='ad'`) use format `ad_repost`.
 If nothing qualifies, try another concept from the season list. If the library is exhausted, finish with status `waiting`, summary "Library exhausted — need new footage".
 
@@ -46,12 +52,12 @@ Public URL: `https://cdn.jsdelivr.net/gh/efleming531/shadow-clone@<commit>/posts
 Buffer `upload_asset` (url), wait until ready with `list_assets`.
 
 ## 6. Post
-APPROVAL MODE (current, set by Eric 2026-12-11): every post is created as a Buffer DRAFT (`saveToDraft: true`) — never queued or published. Eric approves drafts in Buffer himself. Log `content_posts.status = 'draft'`. Only switch to auto-queue if Eric explicitly says so (then this paragraph gets removed).
-For each connected FB/IG channel, Buffer `create_post`, schedulingType `automatic`, saveToDraft true:
+AUTO-POST MODE (set by Eric 2026-12-11, replaces the earlier drafts-only mode): posts go out on their own, no approval. Use `mode: customScheduled` with `dueAt` = now + 20 minutes in America/New_York (build the offset from Buffer get_account currentTime). Log `content_posts.status = 'scheduled'` with scheduled_for = dueAt.
+For each connected FB/IG channel, Buffer `create_post`, schedulingType `automatic`, mode customScheduled, dueAt as above:
 - Facebook: metadata.facebook.type `post` for images, `reel` for vertical video.
 - Instagram: images type `post`; video type `reel` with shouldShareToFeed true.
 Caption = idea caption + 3–5 local hashtags (#southjersey #njhomes #permanentlighting #permanentlights #holidaylights). Never claim a bosso asset is a local job.
-Insert one `content_posts` row per platform: asset_id, platform ('facebook'|'instagram'), kind 'organic', status 'draft', caption, headline, concept, format, buffer_id, media_url (the hosted jsDelivr file), run_id, created_by 'engine'. `url` is reserved for the live post link once Buffer reports it sent. Increment `content_ideas.uses`.
+Insert one `content_posts` row per platform: asset_id, platform ('facebook'|'instagram'), kind 'organic', status 'scheduled', scheduled_for, caption, headline, concept, format, buffer_id, media_url (the hosted jsDelivr file), run_id, created_by 'engine'. `url` is reserved for the live post link once Buffer reports it sent. Increment `content_ideas.uses`.
 
 ## 7. Score (every run)
 For `content_posts` in status draft/scheduled/posted: first sync status from Buffer `get_post` (draft → still draft; sent → posted with posted_at). For posts sent more than 48h ago and metrics null: Buffer `get_post` / `get_aggregated_post_metrics` → store reach/likes/comments/shares/saves/clicks in `metrics`, set `metrics_at`, status 'posted', and `posted_at`.
