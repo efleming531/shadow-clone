@@ -31,7 +31,7 @@ Morning run alternates video/photo; evening run prefers video (clip_reel).
 Use `content_ideas` (status active) for the chosen concept: pick the highest `score` (null = 0), tie-break by fewest `uses`, skipping headlines used in the last 14 days in `content_posts`.
 
 ## 3. Pick the asset
-From `content_assets` where status='active', people=false, source in ('yuzu','bosso'), concepts contains the concept (fall back to any concept tag that fits the idea), and the asset has NOT been posted on the target platform (`content_posts` with that asset_id/platform and status in ('scheduled','posted')).
+From `content_assets` where status='active', people=false, source in ('yuzu','bosso'), concepts contains the concept (fall back to any concept tag that fits the idea), and the asset has NOT been posted on the target platform (`content_posts` with that asset_id/platform and status in ('draft','scheduled','posted')).
 Prefer `yuzu` over `bosso`. Prefer `kind='clip'` for clip_reel, `kind='photo'` for photo/headline_static. Ad files (`kind='ad'`) use format `ad_repost`.
 If nothing qualifies, try another concept from the season list. If the library is exhausted, finish with status `waiting`, summary "Library exhausted — need new footage".
 
