@@ -1,0 +1,253 @@
+/* ---------- Content tab ----------
+   Library: every clip, photo and finished ad we own (content_assets), tagged by what it shows,
+   its colors, day/night, where it came from, and which concepts it fits (holiday, accent, security...).
+   Posted: one column per platform (Facebook · Instagram · TikTok) from content_posts, so nothing gets reposted.
+   Queue: what's scheduled next. The daily Content engine automation fills content_posts. */
+(function(){
+  if(typeof setView!=="function"||typeof renderAll!=="function")return;
+  TAB_NAMES.content="Content";
+  ["owner"].forEach(r=>{const a=ROLE_TABS[r];if(a&&!a.includes("content")){const i=a.indexOf("auto");a.splice(i>=0?i:a.length,0,"content")}});
+  document.querySelector("main").insertAdjacentHTML("beforeend",'<section id="v-content" hidden></section>');
+
+  document.head.insertAdjacentHTML("beforeend",`<style>
+  #v-content[hidden]{display:none!important}
+  #v-content{display:grid;gap:14px;width:100%}
+  .ct-hd{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap}
+  .ct-hd h2{font-family:var(--display);margin:0;font-size:24px}
+  .ct-hd p{margin:2px 0 0;color:var(--mute);font-size:13px}
+  .ct-seg{margin-left:auto;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+  .ct-seg button{border:0;background:none;color:var(--mute);font-weight:700;font-size:13px;padding:8px 14px;border-radius:999px;cursor:pointer}
+  .ct-seg button[aria-pressed=true]{background:var(--ink);color:var(--night)}
+  .ct-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+  .ct-kpi{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  .ct-kpi b{display:block;font-family:var(--display);font-size:22px;font-variant-numeric:tabular-nums}
+  .ct-kpi span{font-size:12px;color:var(--faint)}
+  .ct-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .ct-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+  .ct-chips::-webkit-scrollbar{display:none}
+  .ct-chip{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:600;color:var(--mute);cursor:pointer;display:flex;gap:6px;align-items:center}
+  .ct-chip[aria-pressed=true]{border-color:var(--glow);color:var(--ink);background:var(--glow-soft)}
+  .ct-chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+  .ct-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+  .ct-card{position:relative;border-radius:14px;overflow:hidden;background:#111;border:1px solid var(--line);cursor:pointer;aspect-ratio:4/5;padding:0;text-align:left;color:var(--ink)}
+  .ct-card:hover{border-color:var(--faint)}
+  .ct-card img{width:100%;height:100%;object-fit:cover;display:block}
+  .ct-card .tl{position:absolute;top:7px;left:7px;display:flex;gap:4px}
+  .ct-card .tr{position:absolute;top:7px;right:7px}
+  .ct-b{background:rgba(10,10,10,.75);backdrop-filter:blur(4px);border-radius:7px;padding:2px 7px;font-size:11px;font-weight:700;color:var(--ink)}
+  .ct-b.brand{color:#8fb8e8}.ct-b.ad{color:var(--glow)}
+  .ct-card .bt{position:absolute;left:0;right:0;bottom:0;padding:22px 8px 7px;background:linear-gradient(transparent,rgba(0,0,0,.85));display:grid;gap:4px}
+  .ct-card .nm{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ct-row{display:flex;gap:4px;align-items:center}
+  .ct-dot{width:9px;height:9px;border-radius:50%;border:1px solid rgba(255,255,255,.35)}
+  .ct-pf{margin-left:auto;display:flex;gap:3px}
+  .ct-pf span{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;font-size:10px;font-weight:800;background:rgba(255,255,255,.08);color:rgba(255,255,255,.3)}
+  .ct-pf span.on.fb{background:#1877f2;color:#fff}.ct-pf span.on.ig{background:linear-gradient(45deg,#f58529,#dd2a7b,#8134af);color:#fff}.ct-pf span.on.tt{background:#111;color:#fff;box-shadow:inset 0 0 0 1px #25f4ee}
+  .ct-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+  @media (max-width:900px){.ct-cols{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:86%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px}.ct-col{scroll-snap-align:start}}
+  .ct-col{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden;min-width:0}
+  .ct-ch{display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .ct-ch .lg{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-weight:900;font-size:13px;color:#fff;flex:none}
+  .ct-ch b{font-family:var(--display);font-size:16px}
+  .ct-ch small{display:block;color:var(--faint);font-size:12px}
+  .ct-ch .n{margin-left:auto;font-family:var(--display);font-size:20px;color:var(--mute)}
+  .ct-list{display:grid;gap:8px;padding:10px;max-height:72vh;overflow-y:auto}
+  .ct-post{display:grid;grid-template-columns:64px 1fr;gap:10px;background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:8px;cursor:pointer;text-align:left;color:var(--ink)}
+  .ct-post img{width:64px;height:80px;object-fit:cover;border-radius:8px;background:#000}
+  .ct-post .cap{font-size:13px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .ct-post .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11.5px;color:var(--faint);margin-top:4px}
+  .ct-st{font-size:10.5px;font-weight:800;border-radius:999px;padding:2px 7px;background:var(--line);color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+  .ct-st.posted{background:rgba(143,209,158,.14);color:var(--ok)}.ct-st.scheduled,.ct-st.queued{background:rgba(251,227,168,.12);color:var(--glow)}.ct-st.failed{background:rgba(239,125,107,.14);color:var(--bad)}
+  .ct-met{display:flex;gap:10px;font-size:12px;color:var(--mute);margin-top:4px;font-variant-numeric:tabular-nums}
+  .ct-empty{padding:26px 16px;text-align:center;color:var(--faint);font-size:13.5px;display:grid;gap:10px;justify-items:center}
+  .ct-empty b{color:var(--ink);font-family:var(--display);font-size:16px}
+  .ct-modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.78);display:flex;align-items:flex-end;justify-content:center}
+  @media (min-width:800px){.ct-modal{align-items:center}}
+  .ct-mc{width:min(980px,100%);max-height:94vh;max-height:94dvh;background:var(--panel);border:1px solid var(--line);border-radius:18px 18px 0 0;overflow:auto;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  @media (min-width:800px){.ct-mc{border-radius:18px}}
+  @media (max-width:799px){.ct-mc{grid-template-columns:1fr}}
+  .ct-mv{background:#000;display:grid;place-items:center;min-height:300px}
+  .ct-mv video,.ct-mv img{width:100%;max-height:80vh;object-fit:contain;display:block}
+  .ct-mi{padding:16px;display:grid;gap:12px;align-content:start}
+  .ct-mi h3{font-family:var(--display);margin:0;font-size:20px}
+  .ct-kv{display:grid;grid-template-columns:92px 1fr;gap:6px 10px;font-size:13px}
+  .ct-kv span{color:var(--faint)}
+  .ct-tagged{display:flex;gap:6px;flex-wrap:wrap}
+  .ct-warn{font-size:12.5px;background:rgba(143,184,232,.08);border:1px solid rgba(143,184,232,.3);color:#b9d3f2;border-radius:10px;padding:8px 10px}
+  </style>`);
+
+  const CONCEPTS=[["price","Price"],["location","Location"],["holiday","Holiday"],["accent","Everyday accent"],["security","Security"],["game_day","Game day"],["july4","July 4th"],["halloween","Halloween"],["invisible_day","Invisible by day"],["app","App control"],["install","Install / track"],["backyard","Backyard"],["luxury","Big homes"]];
+  const COLORS={white:"#f4f1ea",red:"#ef4444",orange:"#f97316",yellow:"#facc15",green:"#22c55e",teal:"#14b8a6",blue:"#3b82f6",purple:"#a855f7",pink:"#ec4899"};
+  const PLAT=[["facebook","Facebook","fb","#1877f2","f"],["instagram","Instagram","ig","linear-gradient(45deg,#f58529,#dd2a7b,#8134af)","IG"],["tiktok","TikTok","tt","#111","TT"]];
+  let assets=[],posts=[],loaded=false,err="",sub="library",openA=null;
+  const F={q:"",kind:"",source:"",concept:"",color:"",fresh:false};
+  const fmtDur=s=>s?`${Math.round(s)}s`:"";
+  const when=iso=>{if(!iso)return"";const d=new Date(iso),now=Date.now(),diff=(d-now)/864e5;const t=d.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});if(Math.abs(diff)<1&&d.toDateString()===new Date().toDateString())return`Today ${t}`;return d.toLocaleDateString("en-US",{month:"short",day:"numeric"})+" "+t};
+  const postsFor=id=>posts.filter(p=>p.asset_id===id);
+  const postedOn=(id,pf)=>postsFor(id).some(p=>p.platform===pf&&(p.status==="posted"||p.status==="scheduled"));
+  const num=n=>n==null?"–":n>=1000?(n/1000).toFixed(1).replace(/\.0$/,"")+"k":String(n);
+
+  async function load(){
+    try{
+      const [a,b]=await Promise.all([
+        db.from("content_assets").select("*").eq("status","active").order("created_at",{ascending:false}).limit(2000),
+        db.from("content_posts").select("*").order("created_at",{ascending:false}).limit(1000)]);
+      if(a.error)throw a.error;if(b.error)throw b.error;
+      assets=a.data||[];posts=b.data||[];err="";
+    }catch(e){err=e.message||String(e)}
+    loaded=true;
+  }
+
+  function filtered(){
+    const q=F.q.toLowerCase();
+    return assets.filter(a=>(!F.kind||a.kind===F.kind)&&(!F.source||a.source===F.source)&&(!F.concept||(a.concepts||[]).includes(F.concept))&&(!F.color||(a.colors||[]).includes(F.color))
+      &&(!F.fresh||!postsFor(a.id).some(p=>p.platform!=="meta_ads"&&(p.status==="posted"||p.status==="scheduled")))
+      &&(!q||[a.title,a.scene,a.folder,(a.concepts||[]).join(" "),(a.colors||[]).join(" ")].join(" ").toLowerCase().includes(q)));
+  }
+  function card(a){
+    return `<button class="ct-card" data-ct-open="${esc(a.id)}">
+      <img loading="lazy" src="${esc(a.thumb_url||"")}" alt="">
+      <div class="tl"><span class="ct-b ${a.kind==="ad"?"ad":""}">${a.kind==="clip"?"▶ "+fmtDur(a.dur):a.kind==="photo"?"Photo":a.dur?"Ad · "+fmtDur(a.dur):"Ad"}</span></div>
+      ${a.source==="bosso"?`<div class="tr"><span class="ct-b brand">Brand</span></div>`:a.source==="unknown"?`<div class="tr"><span class="ct-b" style="color:#f0b35a">Source?</span></div>`:""}${a.people?`<div class="tr" style="top:30px"><span class="ct-b" style="color:#ef7d6b">Person</span></div>`:""}
+      <div class="bt"><div class="nm">${esc(a.scene||a.title)}</div>
+        <div class="ct-row">${(a.colors||[]).slice(0,3).map(c=>`<span class="ct-dot" style="background:${COLORS[c]||"#888"}"></span>`).join("")}
+        <div class="ct-pf">${PLAT.map(([k,,c,,l])=>`<span class="${c} ${postedOn(a.id,k)?"on":""}" title="${k}">${l==="f"?"f":l==="IG"?"ig":"tt"}</span>`).join("")}</div></div></div>
+    </button>`;
+  }
+  function library(){
+    const L=filtered(),admin=isAdmin();
+    const count=k=>assets.filter(a=>(a.concepts||[]).includes(k)).length;
+    return `<div class="ct-bar">
+      <input class="search" id="ct-q" placeholder="Search: farmhouse, purple, security…" value="${esc(F.q)}">
+      <select class="select" id="ct-kind"><option value="">All types</option><option value="clip" ${F.kind==="clip"?"selected":""}>Clips</option><option value="photo" ${F.kind==="photo"?"selected":""}>Photos</option><option value="ad" ${F.kind==="ad"?"selected":""}>Finished ads</option></select>
+      <select class="select" id="ct-src"><option value="">Every source</option><option value="yuzu" ${F.source==="yuzu"?"selected":""}>Our installs</option><option value="bosso" ${F.source==="bosso"?"selected":""}>Brand (Bosso)</option><option value="unknown" ${F.source==="unknown"?"selected":""}>Source? (confirm)</option></select>
+      <button class="ct-chip" data-ct-fresh aria-pressed="${F.fresh}">Not posted yet</button>
+    </div>
+    <div class="ct-chips">${CONCEPTS.map(([k,l])=>`<button class="ct-chip" data-ct-concept="${k}" aria-pressed="${F.concept===k}">${l} <span style="color:var(--faint)">${count(k)}</span></button>`).join("")}</div>
+    <div class="ct-chips">${Object.entries(COLORS).map(([k,c])=>`<button class="ct-chip" data-ct-color="${k}" aria-pressed="${F.color===k}"><i style="background:${c}"></i>${k[0].toUpperCase()+k.slice(1)}</button>`).join("")}</div>
+    <div class="hint">${L.length} of ${assets.length} shown${admin?" · tap any card to tag it, see where it's posted, or mark it posted":""}</div>
+    ${L.length?`<div class="ct-grid">${L.map(card).join("")}</div>`:`<div class="ct-empty"><b>Nothing matches</b>Clear a filter to see more.</div>`}`;
+  }
+  function postCard(p){
+    const a=assets.find(x=>x.id===p.asset_id)||{},m=p.metrics||{};
+    const mets=[["reach",m.reach??m.impressions],["likes",m.reactions??m.likes],["comments",m.comments],["shares",m.shares],["saves",m.saves]].filter(x=>x[1]!=null);
+    return `<button class="ct-post" ${a.id?`data-ct-open="${esc(a.id)}"`:""}>
+      <img loading="lazy" src="${esc(a.thumb_url||"")}" alt="">
+      <div style="min-width:0"><div class="cap">${esc(p.headline||p.caption||a.title||"Post")}</div>
+        <div class="meta"><span class="ct-st ${esc(p.status)}">${esc(p.status)}</span><span>${esc(when(p.posted_at||p.scheduled_for||p.created_at))}</span>${p.concept?`<span>· ${esc((CONCEPTS.find(c=>c[0]===p.concept)||[,p.concept])[1])}</span>`:""}${p.url?`<a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:var(--glow)" onclick="event.stopPropagation()">open ↗</a>`:""}</div>
+        ${mets.length?`<div class="ct-met">${mets.map(([k,v])=>`<span><b style="color:var(--ink)">${num(v)}</b> ${k}</span>`).join("")}</div>`:""}
+        ${p.error?`<div class="meta" style="color:var(--bad)">${esc(p.error)}</div>`:""}</div>
+    </button>`;
+  }
+  function posted(){
+    return `<div class="ct-cols">${PLAT.map(([k,label,,bg,lg])=>{
+      const L=posts.filter(p=>p.platform===k&&p.status!=="idea").sort((x,y)=>String(y.posted_at||y.scheduled_for||y.created_at).localeCompare(String(x.posted_at||x.scheduled_for||x.created_at)));
+      const live=L.filter(p=>p.status==="posted").length,next=L.filter(p=>p.status==="scheduled"||p.status==="queued").length;
+      const empty=k==="tiktok"?`<div class="ct-empty"><b>TikTok isn't connected</b>Make a TikTok business account, then connect it in Buffer. The engine starts posting here the next morning.<a class="btn primary sm" href="https://publish.buffer.com/channels/connect" target="_blank" rel="noopener">Connect TikTok</a></div>`
+        :`<div class="ct-empty"><b>No ${label} posts yet</b>The Content engine posts here twice a day once ${label} is connected in Buffer.<a class="btn sm" href="https://publish.buffer.com/channels/connect" target="_blank" rel="noopener">Open Buffer</a></div>`;
+      return `<div class="ct-col"><div class="ct-ch"><div class="lg" style="background:${bg}">${lg}</div><div><b>${label}</b><small>${live} posted · ${next} queued</small></div><div class="n">${L.length}</div></div>
+        <div class="ct-list">${L.length?L.map(postCard).join(""):empty}</div></div>`}).join("")}</div>`;
+  }
+  function queue(){
+    const L=posts.filter(p=>p.status==="scheduled"||p.status==="queued").sort((a,b)=>String(a.scheduled_for||"").localeCompare(String(b.scheduled_for||"")));
+    return L.length?`<div class="ct-list" style="max-height:none;padding:0">${L.map(p=>`<div style="display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center"><div style="font-size:12.5px;color:var(--mute)">${esc(when(p.scheduled_for))}<div style="font-weight:700;color:var(--ink);text-transform:capitalize">${esc(p.platform)}</div></div>${postCard(p)}</div>`).join("")}</div>`
+      :`<div class="ct-empty"><b>Nothing queued</b>The Content engine queues 2 posts a day once Buffer has your Facebook Page and Instagram.</div>`;
+  }
+  function render(){
+    const v=$("#v-content");if(!v)return;
+    if(!loaded){v.innerHTML='<div class="empty"><h3>Loading content…</h3></div>';return}
+    const live=posts.filter(p=>p.status==="posted"&&p.platform!=="meta_ads"),q=posts.filter(p=>p.status==="scheduled"||p.status==="queued");
+    const fresh=assets.filter(a=>!postsFor(a.id).some(p=>p.platform!=="meta_ads"&&(p.status==="posted"||p.status==="scheduled"))).length;
+    v.innerHTML=`<div class="ct-hd"><div><h2>Content</h2><p>Everything we can post, and everywhere it's been posted. Nothing goes out twice.</p></div>
+      <div class="ct-seg">${[["library","Library"],["posted","Posted"],["queue","Queue"]].map(([k,l])=>`<button data-ct-sub="${k}" aria-pressed="${sub===k}">${l}</button>`).join("")}</div></div>
+      ${err?`<div class="empty" style="color:var(--bad)">${esc(err)}</div>`:""}
+      <div class="ct-kpis">
+        <div class="ct-kpi"><b>${assets.length}</b><span>in the library</span></div>
+        <div class="ct-kpi"><b>${fresh}</b><span>never posted</span></div>
+        <div class="ct-kpi"><b>${live.length}</b><span>posted organic</span></div>
+        <div class="ct-kpi"><b>${q.length}</b><span>queued</span></div>
+        <div class="ct-kpi"><b>${assets.filter(a=>a.source==="yuzu"&&a.kind!=="ad").length}</b><span>our own installs</span></div>
+      </div>
+      ${sub==="library"?library():sub==="posted"?posted():queue()}`;
+  }
+
+  /* ---------- asset sheet ---------- */
+  function sheet(id){
+    const a=assets.find(x=>x.id===id);if(!a)return;openA=id;const admin=isAdmin(),P=postsFor(id);
+    document.getElementById("ct-modal")?.remove();
+    document.body.insertAdjacentHTML("beforeend",`<div class="ct-modal" id="ct-modal"><div class="ct-mc">
+      <div class="ct-mv">${a.kind==="photo"||/\.jpe?g$/i.test(a.url)?`<img src="${esc(a.url)}" alt="">`:`<video src="${esc(a.url)}" controls playsinline muted loop autoplay></video>`}</div>
+      <div class="ct-mi">
+        <div style="display:flex;gap:8px;align-items:center"><h3>${esc(a.scene||a.title)}</h3><button class="x" data-ct-close aria-label="Close">×</button></div>
+        ${a.source==="unknown"?`<div class="ct-warn" style="border-color:rgba(240,179,90,.4);background:rgba(240,179,90,.08);color:#f0c98a">Not sure if this is one of our installs or Bosso footage. Brand footage is never captioned as local.${admin?`<div class="actions" style="margin-top:8px"><button class="btn sm" data-ct-src="yuzu">It's ours</button><button class="btn sm" data-ct-src="bosso">It's brand footage</button></div>`:""}</div>`:""}
+        ${a.people?`<div class="ct-warn" style="border-color:rgba(239,125,107,.4);background:rgba(239,125,107,.08);color:#f3b0a4">Has a person in it. The engine skips it.${admin?` <button class="btn sm ghost" data-ct-people>No person, use it</button>`:""}</div>`:""}
+        ${a.source==="bosso"?`<div class="ct-warn">Brand footage from Bosso, not one of our installs. Fine for general posts. Never caption it as a South Jersey job.</div>`:""}
+        <div class="ct-kv"><span>File</span><b>${esc(a.title)}</b><span>Type</span><b>${esc(a.kind)}${a.dur?` · ${fmtDur(a.dur)}`:""} · ${esc(a.orient||"")} ${a.w?`${a.w}×${a.h}`:""}</b>
+          <span>From</span><b>${esc(a.folder||"")}</b><span>Light</span><b>${esc(a.daynight||"")}</b>
+          <span>Colors</span><b>${(a.colors||[]).map(c=>`<span class="ct-dot" style="display:inline-block;background:${COLORS[c]||"#888"};margin-right:4px"></span>${esc(c)}`).join(" · ")||"–"}</b></div>
+        <div><div class="plabel" style="margin-bottom:6px">Concepts it fits${admin?" (tap to change)":""}</div>
+          <div class="ct-tagged">${CONCEPTS.map(([k,l])=>`<button class="ct-chip" ${admin?`data-ct-tag="${k}"`:"disabled"} aria-pressed="${(a.concepts||[]).includes(k)}">${l}</button>`).join("")}</div></div>
+        <div><div class="plabel" style="margin-bottom:6px">Where it's been posted</div>
+          ${P.length?`<div class="ct-list" style="padding:0;max-height:none">${P.map(postCard).join("")}</div>`:`<div class="hint">Not posted anywhere yet.</div>`}</div>
+        ${admin?`<div class="actions"><button class="btn sm" data-ct-mark="facebook">Mark posted on Facebook</button><button class="btn sm" data-ct-mark="instagram">Mark posted on Instagram</button><button class="btn sm ghost" data-ct-copy>Copy link</button><button class="btn sm danger" data-ct-retire>Retire</button></div>`:""}
+      </div></div></div>`);
+  }
+  async function toggleTag(k){
+    const a=assets.find(x=>x.id===openA);if(!a)return;
+    const c=new Set(a.concepts||[]);c.has(k)?c.delete(k):c.add(k);
+    const {error}=await db.from("content_assets").update({concepts:[...c]}).eq("id",a.id);
+    if(error){toast(error.message);return}a.concepts=[...c];sheet(a.id);render();
+  }
+  async function mark(pf){
+    const a=assets.find(x=>x.id===openA);if(!a)return;
+    const {data,error}=await db.from("content_posts").insert({asset_id:a.id,platform:pf,status:"posted",posted_at:new Date().toISOString(),caption:"Marked posted by hand",created_by:me}).select().single();
+    if(error){toast(error.message);return}posts.unshift(data);toast(`Marked posted on ${pf==="facebook"?"Facebook":"Instagram"}`);sheet(a.id);render();
+  }
+  async function setField(patch,msg){
+    const a=assets.find(x=>x.id===openA);if(!a)return;
+    const {error}=await db.from("content_assets").update(patch).eq("id",a.id);
+    if(error){toast(error.message);return}Object.assign(a,patch);toast(msg);sheet(a.id);render();
+  }
+  async function retire(){
+    const a=assets.find(x=>x.id===openA);if(!a)return;
+    const {error}=await db.from("content_assets").update({status:"retired"}).eq("id",a.id);
+    if(error){toast(error.message);return}assets=assets.filter(x=>x.id!==a.id);$("#ct-modal")?.remove();toast("Retired: the engine won't use it");render();
+  }
+
+  document.addEventListener("click",e=>{
+    const t=e.target;
+    if(t.closest("[data-ct-close]")||t.id==="ct-modal"){$("#ct-modal")?.remove();openA=null;return}
+    const o=t.closest("[data-ct-open]");if(o){sheet(o.dataset.ctOpen);return}
+    const s=t.closest("[data-ct-sub]");if(s){sub=s.dataset.ctSub;render();return}
+    const c=t.closest("[data-ct-concept]");if(c){F.concept=F.concept===c.dataset.ctConcept?"":c.dataset.ctConcept;render();return}
+    const co=t.closest("[data-ct-color]");if(co){F.color=F.color===co.dataset.ctColor?"":co.dataset.ctColor;render();return}
+    if(t.closest("[data-ct-fresh]")){F.fresh=!F.fresh;render();return}
+    const tg=t.closest("[data-ct-tag]");if(tg){toggleTag(tg.dataset.ctTag);return}
+    const mk=t.closest("[data-ct-mark]");if(mk){mark(mk.dataset.ctMark);return}
+    if(t.closest("[data-ct-retire]")){retire();return}
+    const sr=t.closest("[data-ct-src]");if(sr){setField({source:sr.dataset.ctSrc},sr.dataset.ctSrc==="yuzu"?"Marked as our install":"Marked as brand footage");return}
+    if(t.closest("[data-ct-people]")){setField({people:false},"Cleared: the engine can use it");return}
+    if(t.closest("[data-ct-copy]")){const a=assets.find(x=>x.id===openA);if(a)navigator.clipboard?.writeText(a.url).then(()=>toast("Link copied"),()=>toast(a.url));return}
+  });
+  document.addEventListener("input",e=>{if(e.target.id==="ct-q"){F.q=e.target.value;clearTimeout(render.t);render.t=setTimeout(()=>{render();const i=$("#ct-q");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)}});
+  document.addEventListener("change",e=>{if(e.target.id==="ct-kind"){F.kind=e.target.value;render()}if(e.target.id==="ct-src"){F.source=e.target.value;render()}});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#ct-modal")){$("#ct-modal").remove();e.stopImmediatePropagation()}},true);
+
+  const _setView=setView;
+  setView=function(v){
+    _setView(v);
+    $("#v-content").hidden=view!=="content";
+    if(view==="content"){
+      document.querySelectorAll("main > section").forEach(s=>{if(s.id!=="v-content")s.hidden=true});
+      const k=$("#kpis");if(k)k.hidden=true;
+      render();load().then(render);
+    }
+  };
+  const _renderAll=renderAll;
+  renderAll=function(){if(view==="content"){const k=$("#kpis");if(k)k.hidden=true;return}_renderAll()};
+  window.YUZU_CONTENT={reload:()=>load().then(render),get assets(){return assets},get posts(){return posts}};
+  (function first(n){
+    if(typeof me!=="undefined"&&me&&db){if(typeof renderTabs==="function"&&document.querySelector(".tabs button"))renderTabs();return}
+    if(n<120)setTimeout(()=>first(n+1),250);
+  })(0);
+})();
