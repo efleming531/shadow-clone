@@ -51,7 +51,7 @@ For each connected FB/IG channel, Buffer `create_post`, schedulingType `automati
 - Facebook: metadata.facebook.type `post` for images, `reel` for vertical video.
 - Instagram: images type `post`; video type `reel` with shouldShareToFeed true.
 Caption = idea caption + 3–5 local hashtags (#southjersey #njhomes #permanentlighting #permanentlights #holidaylights). Never claim a bosso asset is a local job.
-Insert one `content_posts` row per platform: asset_id, platform ('facebook'|'instagram'), kind, status 'scheduled', caption, headline, concept, format, scheduled_for, buffer_id, url (hosted file), run_id. Increment `content_ideas.uses`.
+Insert one `content_posts` row per platform: asset_id, platform ('facebook'|'instagram'), kind 'organic', status 'draft', caption, headline, concept, format, buffer_id, media_url (the hosted jsDelivr file), run_id, created_by 'engine'. `url` is reserved for the live post link once Buffer reports it sent. Increment `content_ideas.uses`.
 
 ## 7. Score (every run)
 For `content_posts` in status draft/scheduled/posted: first sync status from Buffer `get_post` (draft → still draft; sent → posted with posted_at). For posts sent more than 48h ago and metrics null: Buffer `get_post` / `get_aggregated_post_metrics` → store reach/likes/comments/shares/saves/clicks in `metrics`, set `metrics_at`, status 'posted', and `posted_at`.
@@ -59,6 +59,9 @@ Idea score = average of (engagements / max(reach,1)) × 100 across its scored po
 
 ## 8. Learn (Sunday evening run only)
 Rank concepts and formats by score over the last 28 days. Mark the bottom 20% of ideas with ≥3 scored uses `status='paused'`. Write 3 new headline+caption ideas for the top 2 concepts (same rules) as `status='active'`. Put a one-paragraph summary in the run summary.
+
+## 8b. Channels
+After syncing, `update content_channels set last_sync_at=now(), status=<connected|disconnected>` for facebook/instagram/tiktok from Buffer `list_channels` (tiktok row gets the channel id + 'connected' if a TikTok channel appears).
 
 ## 9. Finish
 Update the run: status `ok` (or `error` with the reason), finished_at, summary (what was posted where), node_results jsonb keyed by flow node id:
