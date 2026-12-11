@@ -1,6 +1,9 @@
 # Yuzu content engine — run playbook
 
-One run = one post (FB + IG). Three a day: 8:43am (am), 12:43pm (mid), 6:43pm (pm) ET.
+One run = one post (FB + IG). Three a day. The agent runs about 70 minutes BEFORE each post time so the post is built, checked and sitting in Buffer early:
+- run 7:47am → post at 9:00am (am)
+- run 11:47am → post at 1:00pm (mid)
+- run 5:47pm → post at 7:00pm (pm)
 Slot mix: am = headline_static (photo + headline), mid = photo (clean photo, short caption) or headline_static, pm = clip_reel (video). If no fitting clip exists, pm falls back to headline_static.
 Supabase project `yebqfyuqxzejkpxtktdh`. Buffer org `6b1c420df7898ed910a5f3b0` (account timezone America/New_York).
 
@@ -53,7 +56,7 @@ Public URL: `https://cdn.jsdelivr.net/gh/efleming531/shadow-clone@<commit>/posts
 Buffer `upload_asset` (url), wait until ready with `list_assets`.
 
 ## 6. Post
-AUTO-POST MODE (set by Eric 2026-12-11, replaces the earlier drafts-only mode): posts go out on their own, no approval. Use `mode: customScheduled` with `dueAt` = now + 20 minutes in America/New_York (build the offset from Buffer get_account currentTime). Log `content_posts.status = 'scheduled'` with scheduled_for = dueAt.
+AUTO-POST MODE (set by Eric 2026-12-11, replaces the earlier drafts-only mode): posts go out on their own, no approval. Use `mode: customScheduled` with `dueAt` = that slot's post time today (9:00, 13:00 or 19:00 America/New_York; build the offset from Buffer get_account currentTime). If the run is late and the slot time is less than 10 minutes away or already passed, use now + 15 minutes instead and note it in the run summary. Log `content_posts.status = 'scheduled'` with scheduled_for = dueAt.
 For each connected FB/IG channel, Buffer `create_post`, schedulingType `automatic`, mode customScheduled, dueAt as above:
 - Facebook: metadata.facebook.type `post` for images, `reel` for vertical video.
 - Instagram: images type `post`; video type `reel` with shouldShareToFeed true.
