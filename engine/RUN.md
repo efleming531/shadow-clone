@@ -58,7 +58,7 @@ for_date = tomorrow (ET). For each slot am / mid / pm with no content_posts row 
 Summary line: "3 posts ready to approve for <day> in the CRM (Content → Approve)" — this goes to Eric's phone.
 
 ## 3. SCHEDULE runs (7:47am, 11:47am, 5:47pm)
-a. Replacements: for rows with status 'rejected' and `review_note` or meta containing replace=true for a for_date of today/tomorrow whose slot is still 90+ minutes away and has no other live row → build a replacement exactly like BUILD step 2 (status 'review', same for_date/slot) and say so in the summary ("replacement for <slot> ready to approve").
+a. Replacements: for rows with status 'rejected' and `want_replacement = true` (and no replacement built yet — set want_replacement=false on the rejected rows once you build it) for a for_date of today/tomorrow whose slot is still 90+ minutes away and has no other live row → build a replacement exactly like BUILD step 2 (status 'review', same for_date/slot) and say so in the summary ("replacement for <slot> ready to approve").
 b. Schedule approved: rows with status 'approved' and no buffer_id, scheduled_for ≥ 10 minutes from now:
    Buffer `upload_asset` with the media_url (URL only — file PUT uploads are blocked), wait until ready (`list_assets`), then `create_post` on that row's platform channel: schedulingType automatic, mode customScheduled, dueAt = scheduled_for.
    - Facebook: metadata.facebook.type `post` for images, `reel` for vertical video.
