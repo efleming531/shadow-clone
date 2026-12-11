@@ -154,7 +154,7 @@
       const L=posts.filter(p=>p.platform===k&&p.status!=="idea"&&p.status!=="deleted").sort((x,y)=>String(y.posted_at||y.scheduled_for||y.created_at).localeCompare(String(x.posted_at||x.scheduled_for||x.created_at)));
       const live=L.filter(p=>p.status==="posted").length,next=L.filter(p=>p.status==="scheduled"||p.status==="queued").length,dr=L.filter(p=>p.status==="draft").length;
       const empty=k==="tiktok"?`<div class="ct-empty"><b>TikTok isn't connected</b>Make a TikTok business account, then connect it in Buffer. The engine starts posting here the next morning.<a class="btn primary sm" href="https://publish.buffer.com/channels/connect" target="_blank" rel="noopener">Connect TikTok</a></div>`
-        :`<div class="ct-empty"><b>No ${label} posts yet</b>${chOn(k)?`Connected through Buffer. The engine drafts 2 posts a day here for you to approve.`:`The Content engine posts here twice a day once ${label} is connected in Buffer.`}<a class="btn sm" href="https://publish.buffer.com/channels/connect" target="_blank" rel="noopener">Open Buffer</a></div>`;
+        :`<div class="ct-empty"><b>No ${label} posts yet</b>${chOn(k)?`Connected through Buffer. The engine posts here 3 times a day.`:`The Content engine posts here twice a day once ${label} is connected in Buffer.`}<a class="btn sm" href="https://publish.buffer.com/channels/connect" target="_blank" rel="noopener">Open Buffer</a></div>`;
       return `<div class="ct-col"><div class="ct-ch"><div class="lg" style="background:${bg}">${lg}</div><div><b>${label}</b><small>${live} posted · ${next} queued${dr?` · ${dr} to approve`:""}</small></div><div class="n">${L.length}</div></div>
         <div class="ct-list">${L.length?L.map(postCard).join(""):empty}</div></div>`}).join("")}</div>`;
   }
@@ -168,10 +168,10 @@
     const D=posts.filter(p=>p.status==="draft").sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
     const Q=posts.filter(p=>p.status==="scheduled"||p.status==="queued").sort((a,b)=>String(a.scheduled_for||"").localeCompare(String(b.scheduled_for||"")));
     const tag=p=>`<div style="font-size:12px;font-weight:800;text-transform:capitalize;color:${p.platform==="facebook"?"#6ea8ff":"#f08cc0"}">${esc(p.platform)}</div>`;
-    return conn()+`<div class="hint" style="margin-bottom:8px">Every engine post lands in Buffer as a <b>draft</b>. Nothing goes live until you approve it in Buffer (open the draft → <b>Add to queue</b> or <b>Share now</b>). The CRM picks up the change on the next engine run.</div>
-      <h3 style="margin:6px 0 8px;font-size:15px">Needs your approval · ${D.length}</h3>
-      ${D.length?`<div class="ct-appr">${D.map(p=>`<div>${tag(p)}${postCard(p)}</div>`).join("")}</div>`:`<div class="ct-empty"><b>Nothing waiting</b>New drafts show up here after the 8:43am and 6:43pm runs.</div>`}
-      <h3 style="margin:18px 0 8px;font-size:15px">Approved & queued · ${Q.length}</h3>
+    return conn()+`<div class="hint" style="margin-bottom:8px">The engine posts 3 times a day on its own (8:43am · 12:43pm · 6:43pm). Each post is scheduled in Buffer about 20 minutes ahead, so you can still open Buffer and edit or delete it before it goes out. Any drafts you make yourself show up here too.</div>
+      <h3 style="margin:6px 0 8px;font-size:15px">Drafts · ${D.length}</h3>
+      ${D.length?`<div class="ct-appr">${D.map(p=>`<div>${tag(p)}${postCard(p)}</div>`).join("")}</div>`:`<div class="ct-empty"><b>Nothing waiting</b>Engine posts skip drafts now and go straight to the queue below.</div>`}
+      <h3 style="margin:18px 0 8px;font-size:15px">Scheduled · ${Q.length}</h3>
       ${Q.length?queueList(Q):`<div class="hint">Nothing queued right now.</div>`}`;
   }
   function insights(){
@@ -212,7 +212,7 @@
       </div>
       <h3 style="margin:18px 0 8px;font-size:15px">Top posts</h3><div class="ct-appr">${top.map(p=>`<div>${`<div style="font-size:12px;font-weight:800;text-transform:capitalize;color:${p.platform==="facebook"?"#6ea8ff":"#f08cc0"}">${esc(p.platform)}</div>`}${postCard(p)}</div>`).join("")}</div>
       ${best.length?`<h3 style="margin:18px 0 8px;font-size:15px">Most engaging (per person reached)</h3><div class="ct-appr">${best.map(p=>`<div><div style="font-size:12px;color:var(--mute)">${pct(eng(p),M(p,"reach"))} engaged</div>${postCard(p)}</div>`).join("")}</div>`:""}
-      <div class="hint" style="margin-top:12px">Pulled from Facebook and Instagram through Buffer. Numbers refresh every engine run (8:43am · 6:43pm). Follower counts aren't available through Buffer's connection, so check them in Meta Business Suite.</div>`;
+      <div class="hint" style="margin-top:12px">Pulled from Facebook and Instagram through Buffer. Numbers refresh every engine run (8:43am · 12:43pm · 6:43pm). Follower counts aren't available through Buffer's connection, so check them in Meta Business Suite.</div>`;
   }
   function queueList(L){
     return `<div class="ct-list" style="max-height:none;padding:0">${L.map(p=>`<div style="display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center"><div style="font-size:12.5px;color:var(--mute)">${esc(when(p.scheduled_for))}<div style="font-weight:700;color:var(--ink);text-transform:capitalize">${esc(p.platform)}</div></div>${postCard(p)}</div>`).join("")}</div>`;
@@ -228,7 +228,7 @@
     const live=posts.filter(p=>p.status==="posted"&&p.platform!=="meta_ads"),q=posts.filter(p=>p.status==="scheduled"||p.status==="queued"),dr=posts.filter(p=>p.status==="draft");
     const fresh=assets.filter(a=>!postsFor(a.id).some(p=>p.platform!=="meta_ads"&&USED.includes(p.status))).length;
     v.innerHTML=`<div class="ct-hd"><div><h2>Content</h2><p>Everything we can post, and everywhere it's been posted. Nothing goes out twice.</p></div>
-      <div class="ct-seg">${[["library","Library"],["posted","Posted"],["insights","Insights"],["approve","Approve"+(dr.length?` (${dr.length})`:"")]].map(([k,l])=>`<button data-ct-sub="${k}" aria-pressed="${sub===k}">${l}</button>`).join("")}</div></div>
+      <div class="ct-seg">${[["library","Library"],["posted","Posted"],["insights","Insights"],["approve","Queue"+(dr.length?` (${dr.length})`:"")]].map(([k,l])=>`<button data-ct-sub="${k}" aria-pressed="${sub===k}">${l}</button>`).join("")}</div></div>
       ${err?`<div class="empty" style="color:var(--bad)">${esc(err)}</div>`:""}
       <div class="ct-kpis">
         <div class="ct-kpi"><b>${assets.length}</b><span>in the library</span></div>
