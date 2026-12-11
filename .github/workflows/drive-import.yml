@@ -1,0 +1,20 @@
+name: drive-import
+on:
+  push:
+    branches: [yuzu-ad-media]
+    paths: [drive-import/ids.txt, drive-import/fetch.py]
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: yuzu-ad-media}
+      - run: pip install pillow
+      - run: python3 drive-import/fetch.py
+      - run: |
+          mkdir -p library/drive && cp -r out/files out/thumbs out/manifest.json library/drive/
+          git config user.name drive-import-bot && git config user.email bot@users.noreply.github.com
+          git add library/drive && git commit -m "Drive photo import" && git push origin HEAD:yuzu-ad-media
