@@ -99,22 +99,17 @@
 })();
 
 /* ---------- Ops manager never sees job prices (Dec 11 2026) ----------
-   The install calendar (crm-13) prints each install's price. For the Ops manager role, install rows
-   are read with the price blanked out before any page sees them. */
+   The install calendar (crm-13) prints each install's price. For the Ops manager role, rows read from the
+   installs table come back with price blanked before any page sees them. (Wraps the shared db client.) */
 (function(){
-  if(window.__yzNoPrice)return;window.__yzNoPrice=1;
-  const _f=window.fetch;
-  window.fetch=async function(u,o){
-    const r=await _f.apply(this,arguments);
-    try{
-      const url=String(u&&u.url||u),m=String((o&&o.method)||(u&&u.method)||"GET").toUpperCase();
-      if(typeof myRole!=="undefined"&&myRole==="ops"&&m==="GET"&&/\/rest\/v1\/installs\b/.test(url)&&r.ok){
-        const j=await r.clone().json();
-        const strip=x=>{if(x&&typeof x==="object"&&"price" in x)x.price=null;return x};
-        const out=Array.isArray(j)?j.map(strip):strip(j);
-        return new Response(JSON.stringify(out),{status:r.status,statusText:r.statusText,headers:r.headers});
-      }
-    }catch(e){}
-    return r;
-  };
+  const strip=r=>{try{if(typeof myRole!=="undefined"&&myRole==="ops"&&r&&r.data){const f=x=>{if(x&&typeof x==="object"&&"price" in x)x.price=null};Array.isArray(r.data)?r.data.forEach(f):f(r.data)}}catch(e){}return r};
+  const wrapQ=q=>new Proxy(q,{get(o,k){
+    if(k==="then")return (res,rej)=>o.then(strip).then(res,rej);
+    const v=o[k];if(typeof v!=="function")return v;
+    return (...a)=>{const out=v.apply(o,a);return out&&typeof out.then==="function"&&out!==o?wrapQ(out):out===o?wrapQ(o):out};
+  }});
+  function wrap(d){if(!d||d.__yzNP)return d;return new Proxy(d,{get(o,k){if(k==="__yzNP")return true;
+    if(k==="from")return t=>{const q=o.from(t);return t==="installs"?wrapQ(q):q};
+    const v=o[k];return typeof v==="function"?v.bind(o):v}})}
+  (function w(n){if(typeof db!=="undefined"&&db){if(!db.__yzNP)db=wrap(db);return}if(n<240)setTimeout(()=>w(n+1),250)})(0);
 })();
