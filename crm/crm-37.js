@@ -97,3 +97,24 @@
   if(typeof mineStage==="function"){const _m=mineStage;mineStage=function(l){const r=_m(l);return l.st&&l.st.marketing==="m_notint"&&(r==="x_new"||r==="x_sched"||r==="x_noshow")?"x_dead":r}}
   if(typeof loadAll==="function"&&typeof me!=="undefined"&&me)loadAll();
 })();
+
+/* ---------- Ops manager never sees job prices (Dec 11 2026) ----------
+   The install calendar (crm-13) prints each install's price. For the Ops manager role, install rows
+   are read with the price blanked out before any page sees them. */
+(function(){
+  if(window.__yzNoPrice)return;window.__yzNoPrice=1;
+  const _f=window.fetch;
+  window.fetch=async function(u,o){
+    const r=await _f.apply(this,arguments);
+    try{
+      const url=String(u&&u.url||u),m=String((o&&o.method)||(u&&u.method)||"GET").toUpperCase();
+      if(typeof myRole!=="undefined"&&myRole==="ops"&&m==="GET"&&/\/rest\/v1\/installs\b/.test(url)&&r.ok){
+        const j=await r.clone().json();
+        const strip=x=>{if(x&&typeof x==="object"&&"price" in x)x.price=null;return x};
+        const out=Array.isArray(j)?j.map(strip):strip(j);
+        return new Response(JSON.stringify(out),{status:r.status,statusText:r.statusText,headers:r.headers});
+      }
+    }catch(e){}
+    return r;
+  };
+})();
