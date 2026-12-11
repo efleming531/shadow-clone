@@ -42,7 +42,7 @@ Needs: python3-pil, ffmpeg (`pip install pillow --break-system-packages` if miss
 ## 5. Host + upload
 Commit the rendered file to the repo at `posts/YYYY/MM/<slug>.<ext>` on branch `yuzu-ad-media` and push (pull --rebase on reject).
 Public URL: `https://cdn.jsdelivr.net/gh/efleming531/shadow-clone@<commit>/posts/YYYY/MM/<file>`
-(If the container can't reach jsDelivr, that's fine — Buffer can.) Alternatively use Buffer `upload_asset` with `file` + PUT.
+(If the container can't reach jsDelivr, that's fine — Buffer can.) Do NOT use Buffer `upload_asset` with `file` + PUT: uploads.buffer.com is blocked from the cloud container. Always pass the jsDelivr `url`.
 Buffer `upload_asset` (url), wait until ready with `list_assets`.
 
 ## 6. Post
