@@ -64,7 +64,7 @@
   .ct-conn .sp{flex:1}.ct-conn small{color:var(--faint)}
   .ct-appr{display:grid;gap:10px}.ct-appr .ct-post{grid-template-columns:92px 1fr}.ct-appr .ct-post img{width:92px;height:115px}
   .ct-appr .cap{-webkit-line-clamp:4}
-  .ct-met{display:flex;gap:10px;font-size:12px;color:var(--mute);margin-top:4px;font-variant-numeric:tabular-nums}
+  .ct-met{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12px;color:var(--mute);margin-top:4px;font-variant-numeric:tabular-nums}
   .ct-empty{padding:26px 16px;text-align:center;color:var(--faint);font-size:13.5px;display:grid;gap:10px;justify-items:center}
   .ct-empty b{color:var(--ink);font-family:var(--display);font-size:16px}
   .ct-modal{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.78);display:flex;align-items:flex-end;justify-content:center}
@@ -82,7 +82,7 @@
   .ct-warn{font-size:12.5px;background:rgba(143,184,232,.08);border:1px solid rgba(143,184,232,.3);color:#b9d3f2;border-radius:10px;padding:8px 10px}
   </style>`);
 
-  const CONCEPTS=[["price","Price"],["location","Location"],["holiday","Holiday"],["accent","Everyday accent"],["security","Security"],["game_day","Game day"],["july4","July 4th"],["halloween","Halloween"],["invisible_day","Invisible by day"],["app","App control"],["install","Install / track"],["backyard","Backyard"],["luxury","Big homes"]];
+  const CONCEPTS=[["price","Price"],["location","Location"],["holiday","Holiday"],["accent","Everyday accent"],["security","Security"],["game_day","Game day"],["july4","July 4th"],["halloween","Halloween"],["invisible_day","Invisible by day"],["app","App control"],["install","Install / track"],["backyard","Backyard"],["luxury","Big homes"],["commercial","Commercial"]];
   const COLORS={white:"#f4f1ea",red:"#ef4444",orange:"#f97316",yellow:"#facc15",green:"#22c55e",teal:"#14b8a6",blue:"#3b82f6",purple:"#a855f7",pink:"#ec4899"};
   const PLAT=[["facebook","Facebook","fb","#1877f2","f"],["instagram","Instagram","ig","linear-gradient(45deg,#f58529,#dd2a7b,#8134af)","IG"],["tiktok","TikTok","tt","#111","TT"]];
   let assets=[],posts=[],chans=[],lastRun=null,loaded=false,err="",sub="library",openA=null;
@@ -140,7 +140,7 @@
   }
   function postCard(p){
     const a=assets.find(x=>x.id===p.asset_id)||{},m=p.metrics||{};
-    const mets=[["reach",m.reach??m.impressions],["likes",m.reactions??m.likes],["comments",m.comments],["shares",m.shares],["saves",m.saves]].filter(x=>x[1]!=null);
+    const mets=[["views",m.views],["reach",m.reach??m.impressions],["likes",m.reactions??m.likes],["comments",m.comments],["shares",m.shares],["saves",m.saves]].filter(x=>x[1]!=null);
     return `<button class="ct-post" ${a.id?`data-ct-open="${esc(a.id)}"`:""}>
       ${/\.mp4/i.test(p.media_url||"")?`<video src="${esc(p.media_url)}#t=1" muted playsinline preload="metadata" style="width:100%;height:100%;min-height:80px;object-fit:cover;border-radius:8px;background:#000"></video>`:`<img loading="lazy" src="${esc(p.media_url||a.thumb_url||"")}" alt="">`}
       <div style="min-width:0"><div class="cap">${p.headline?`<b>${esc(p.headline)}</b> `:""}${esc(p.headline?(p.caption||"").replace(p.headline,"").trim():(p.caption||a.title||"Post"))}</div>
@@ -174,6 +174,46 @@
       <h3 style="margin:18px 0 8px;font-size:15px">Approved & queued · ${Q.length}</h3>
       ${Q.length?queueList(Q):`<div class="hint">Nothing queued right now.</div>`}`;
   }
+  function insights(){
+    const P=posts.filter(p=>p.status==="posted"&&p.platform!=="meta_ads"&&p.metrics&&Object.keys(p.metrics).length);
+    const M=(p,k)=>Number((p.metrics||{})[k]||0);
+    const eng=p=>M(p,"reactions")+M(p,"comments")+M(p,"shares")+M(p,"saves");
+    const sum=(L,k)=>L.reduce((a,p)=>a+(typeof k==="function"?k(p):M(p,k)),0);
+    const pct=(a,b)=>b?(100*a/b).toFixed(1)+"%":"–";
+    const days=n=>P.filter(p=>Date.now()-new Date(p.posted_at)<n*864e5);
+    const L30=days(30),L7=days(7);
+    const block=(k,label,bg,lg)=>{const L=P.filter(p=>p.platform===k);if(!L.length)return `<div class="ct-kpi"><b>–</b><span>${label}: no data yet</span></div>`;
+      const reach=sum(L,"reach"),views=sum(L,"views")||sum(L,"impressions"),e=sum(L,eng);
+      const watch=L.filter(p=>M(p,"averageTimeWatched")).map(p=>M(p,"averageTimeWatched"));
+      return `<div class="ct-col" style="padding:12px"><div class="ct-ch" style="padding:0 0 10px"><div class="lg" style="background:${bg}">${lg}</div><div><b>${label}</b><small>${L.length} posts tracked</small></div></div>
+        <div class="ct-kv"><span>Reach</span><b>${num(reach)}</b><span>${k==="facebook"?"Impressions":"Views"}</span><b>${num(views)}</b><span>Engagements</span><b>${num(e)} <small style="color:var(--faint)">(${pct(e,reach)} of reach)</small></b>
+        <span>Shares · saves</span><b>${num(sum(L,"shares"))} · ${num(sum(L,"saves"))}</b>${watch.length?`<span>Avg watch</span><b>${(watch.reduce((a,b)=>a+b,0)/watch.length).toFixed(1)}s</b>`:""}${k==="facebook"?`<span>Link clicks</span><b>${num(sum(L,"clicks"))}</b>`:""}
+        <span>Avg reach/post</span><b>${num(Math.round(reach/L.length))}</b></div></div>`};
+    const top=[...P].sort((a,b)=>(M(b,"views")||M(b,"reach"))-(M(a,"views")||M(a,"reach"))).slice(0,6);
+    const best=[...P].filter(p=>M(p,"reach")>=100).sort((a,b)=>eng(b)/M(b,"reach")-eng(a)/M(a,"reach")).slice(0,4);
+    const hr=new Array(24).fill(0).map(()=>[0,0]);P.forEach(p=>{const h=new Date(p.posted_at).getHours();hr[h][0]+=M(p,"reach");hr[h][1]++});
+    const bestH=hr.map((v,h)=>[h,v[1]?v[0]/v[1]:0,v[1]]).filter(x=>x[2]).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const hh=h=>new Date(2000,0,1,h).toLocaleTimeString("en-US",{hour:"numeric"});
+    const vid=P.filter(p=>M(p,"views")||/video|reel/i.test(p.kind||"")),reachV=vid.length?sum(vid,"reach")/vid.length:0;
+    if(!P.length)return conn()+`<div class="ct-empty"><b>No post data yet</b>Insights fill in after the next engine run syncs Buffer.</div>`;
+    return conn()+`<div class="ct-kpis">
+        <div class="ct-kpi"><b>${num(sum(P,"reach"))}</b><span>total reach · ${P.length} posts</span></div>
+        <div class="ct-kpi"><b>${num(sum(L30,"reach"))}</b><span>reach, last 30 days</span></div>
+        <div class="ct-kpi"><b>${num(sum(L7,"reach"))}</b><span>reach, last 7 days</span></div>
+        <div class="ct-kpi"><b>${pct(sum(P,eng),sum(P,"reach"))}</b><span>engagement rate</span></div>
+        <div class="ct-kpi"><b>${num(sum(P,"shares"))}</b><span>shares</span></div></div>
+      <div style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))">${block("facebook","Facebook","#1877f2","f")}${block("instagram","Instagram","linear-gradient(45deg,#f58529,#dd2a7b,#8134af)","IG")}</div>
+      <h3 style="margin:18px 0 8px;font-size:15px">What the numbers say</h3>
+      <div class="ct-warn" style="display:grid;gap:6px">
+        <div>• Top post is <b>${esc((top[0].caption||"").split("\n")[0].slice(0,60))}</b> on ${esc(top[0].platform)}, with ${num(M(top[0],"views")||M(top[0],"reach"))} ${M(top[0],"views")?"views":"reach"}. That's ${(((M(top[0],"reach"))/Math.max(1,sum(P,"reach")))*100).toFixed(0)}% of all reach from one post, so make more like it.</div>
+        ${bestH.length?`<div>• Best posting hours so far (avg reach): ${bestH.map(([h,r,c])=>`<b>${hh(h)}</b> (${num(Math.round(r))}, ${c} post${c>1?"s":""})`).join(", ")}.</div>`:""}
+        <div>• Comments are at <b>${num(sum(P,"comments"))}</b>. Ask a question in the caption ("Which color for your house?") to start some.</div>
+        <div>• ${L7.length?`${L7.length} post${L7.length>1?"s":""} in the last 7 days.`:`<b>Nothing posted in the last 7 days.</b> The engine fixes this once you approve drafts.`}</div>
+      </div>
+      <h3 style="margin:18px 0 8px;font-size:15px">Top posts</h3><div class="ct-appr">${top.map(p=>`<div>${`<div style="font-size:12px;font-weight:800;text-transform:capitalize;color:${p.platform==="facebook"?"#6ea8ff":"#f08cc0"}">${esc(p.platform)}</div>`}${postCard(p)}</div>`).join("")}</div>
+      ${best.length?`<h3 style="margin:18px 0 8px;font-size:15px">Most engaging (per person reached)</h3><div class="ct-appr">${best.map(p=>`<div><div style="font-size:12px;color:var(--mute)">${pct(eng(p),M(p,"reach"))} engaged</div>${postCard(p)}</div>`).join("")}</div>`:""}
+      <div class="hint" style="margin-top:12px">Pulled from Facebook and Instagram through Buffer. Numbers refresh every engine run (8:43am · 6:43pm). Follower counts aren't available through Buffer's connection, so check them in Meta Business Suite.</div>`;
+  }
   function queueList(L){
     return `<div class="ct-list" style="max-height:none;padding:0">${L.map(p=>`<div style="display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center"><div style="font-size:12.5px;color:var(--mute)">${esc(when(p.scheduled_for))}<div style="font-weight:700;color:var(--ink);text-transform:capitalize">${esc(p.platform)}</div></div>${postCard(p)}</div>`).join("")}</div>`;
   }
@@ -188,7 +228,7 @@
     const live=posts.filter(p=>p.status==="posted"&&p.platform!=="meta_ads"),q=posts.filter(p=>p.status==="scheduled"||p.status==="queued"),dr=posts.filter(p=>p.status==="draft");
     const fresh=assets.filter(a=>!postsFor(a.id).some(p=>p.platform!=="meta_ads"&&USED.includes(p.status))).length;
     v.innerHTML=`<div class="ct-hd"><div><h2>Content</h2><p>Everything we can post, and everywhere it's been posted. Nothing goes out twice.</p></div>
-      <div class="ct-seg">${[["library","Library"],["posted","Posted"],["approve","Approve"+(dr.length?` (${dr.length})`:"")]].map(([k,l])=>`<button data-ct-sub="${k}" aria-pressed="${sub===k}">${l}</button>`).join("")}</div></div>
+      <div class="ct-seg">${[["library","Library"],["posted","Posted"],["insights","Insights"],["approve","Approve"+(dr.length?` (${dr.length})`:"")]].map(([k,l])=>`<button data-ct-sub="${k}" aria-pressed="${sub===k}">${l}</button>`).join("")}</div></div>
       ${err?`<div class="empty" style="color:var(--bad)">${esc(err)}</div>`:""}
       <div class="ct-kpis">
         <div class="ct-kpi"><b>${assets.length}</b><span>in the library</span></div>
@@ -197,7 +237,7 @@
         <div class="ct-kpi"><b>${dr.length}</b><span>to approve</span></div>
         <div class="ct-kpi"><b>${assets.filter(a=>a.source==="yuzu"&&a.kind!=="ad").length}</b><span>our own installs</span></div>
       </div>
-      ${sub==="library"?library():sub==="posted"?posted():sub==="approve"?approve():queue()}`;
+      ${sub==="library"?library():sub==="posted"?posted():sub==="insights"?insights():sub==="approve"?approve():queue()}`;
   }
 
   /* ---------- asset sheet ---------- */
