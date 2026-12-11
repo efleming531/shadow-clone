@@ -108,10 +108,12 @@
     const v=document.getElementById("v-deals");if(!v)return null;
     const all=(typeof leads!=="undefined"?leads:[]).filter(l=>!isTest(l));
     const scope=all.filter(inRange);
+    // imported contacts (e.g. from Stratus OS) aren't new leads; they only count once they close
+    const gen=scope.filter(l=>!l.imported||won(l)),imp=scope.length-gen.length;
     const W=scope.filter(won);
     const bySrc=group(W,srcOf), byCh=group(W,chOf);
     const sold=W.reduce((s,l)=>s+(+l.price||0),0),col=W.reduce((s,l)=>s+paid(l),0);
-    const lsrc={};scope.forEach(l=>{const k=srcOf(l);(lsrc[k]=lsrc[k]||{k,leads:0,won:0,rev:0});lsrc[k].leads++;if(won(l)){lsrc[k].won++;lsrc[k].rev+=+l.price||0}});
+    const lsrc={};gen.forEach(l=>{const k=srcOf(l);(lsrc[k]=lsrc[k]||{k,leads:0,won:0,rev:0});lsrc[k].leads++;if(won(l)){lsrc[k].won++;lsrc[k].rev+=+l.price||0}});
     const lrows=Object.values(lsrc).sort((a,b)=>b.leads-a.leads),maxL=Math.max(1,...lrows.map(x=>x.leads));
     lrows.forEach(x=>x.c=colFor(x.k));
     const el=document.createElement("div");el.className="panel";el.id="rvPanel";
@@ -122,9 +124,9 @@
         <div class="rv-kpi"><b>${W.length}</b><span>deals closed</span></div>
         <div class="rv-kpi"><b>${m(col)}</b><span>cash collected</span></div>
         <div class="rv-kpi"><b>${W.length?m(sold/W.length):"\u2013"}</b><span>avg deal</span></div>
-        <div class="rv-kpi"><b>${scope.length}</b><span>leads generated</span></div></div>
+        <div class="rv-kpi"><b>${gen.length}</b><span>leads generated${imp?` <span style="opacity:.7">(+${imp} imported)</span>`:""}</span></div></div>
       <div class="rv-wrap">
-        ${chanCard(byCh,scope)}
+        ${chanCard(byCh,gen)}
         <div class="rv-card"><div><h3>Leads by source</h3><p>How many leads each source generated, and how many closed.</p></div>
           <table class="rv-tbl"><thead><tr><th>Source</th><th>Leads</th><th>Closed</th><th>Close rate</th><th>Revenue</th><th>Per lead</th></tr></thead><tbody>
           ${lrows.map(x=>`<tr><td>${esc(lab(x.k))}<div class="rv-bar"><i style="width:${x.leads/maxL*100}%;background:${x.c}"></i></div></td><td>${x.leads}</td><td>${x.won}</td><td>${x.leads?Math.round(x.won/x.leads*100)+"%":"\u2013"}</td><td>${m(x.rev)}</td><td>${x.leads?m(x.rev/x.leads):"\u2013"}</td></tr>`).join("")}
