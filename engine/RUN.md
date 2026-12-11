@@ -46,14 +46,15 @@ Public URL: `https://cdn.jsdelivr.net/gh/efleming531/shadow-clone@<commit>/posts
 Buffer `upload_asset` (url), wait until ready with `list_assets`.
 
 ## 6. Post
-For each connected FB/IG channel, Buffer `create_post`, schedulingType `automatic`, mode `addToQueue` (or `customScheduled` dueAt = run time + 10 min if the queue is empty):
+APPROVAL MODE (current, set by Eric 2026-12-11): every post is created as a Buffer DRAFT (`saveToDraft: true`) — never queued or published. Eric approves drafts in Buffer himself. Log `content_posts.status = 'draft'`. Only switch to auto-queue if Eric explicitly says so (then this paragraph gets removed).
+For each connected FB/IG channel, Buffer `create_post`, schedulingType `automatic`, saveToDraft true:
 - Facebook: metadata.facebook.type `post` for images, `reel` for vertical video.
 - Instagram: images type `post`; video type `reel` with shouldShareToFeed true.
 Caption = idea caption + 3–5 local hashtags (#southjersey #njhomes #permanentlighting #permanentlights #holidaylights). Never claim a bosso asset is a local job.
 Insert one `content_posts` row per platform: asset_id, platform ('facebook'|'instagram'), kind, status 'scheduled', caption, headline, concept, format, scheduled_for, buffer_id, url (hosted file), run_id. Increment `content_ideas.uses`.
 
 ## 7. Score (every run)
-For `content_posts` with posted/scheduled status older than 48h and metrics null: Buffer `get_post` / `get_aggregated_post_metrics` → store reach/likes/comments/shares/saves/clicks in `metrics`, set `metrics_at`, status 'posted', and `posted_at`.
+For `content_posts` in status draft/scheduled/posted: first sync status from Buffer `get_post` (draft → still draft; sent → posted with posted_at). For posts sent more than 48h ago and metrics null: Buffer `get_post` / `get_aggregated_post_metrics` → store reach/likes/comments/shares/saves/clicks in `metrics`, set `metrics_at`, status 'posted', and `posted_at`.
 Idea score = average of (engagements / max(reach,1)) × 100 across its scored posts.
 
 ## 8. Learn (Sunday evening run only)
