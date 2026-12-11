@@ -32,6 +32,9 @@
   .rv-tbl{width:100%;border-collapse:collapse;font-size:13px}.rv-tbl th,.rv-tbl td{padding:7px 6px;border-bottom:1px solid var(--line,#262626);text-align:right;font-variant-numeric:tabular-nums}
   .rv-tbl th:first-child,.rv-tbl td:first-child{text-align:left}.rv-tbl th{color:var(--faint,#8a857c);font-weight:600;font-size:11.5px}
   .rv-bar{height:6px;border-radius:3px;background:var(--line,#262626);overflow:hidden;margin-top:4px}.rv-bar i{display:block;height:100%}
+  [data-rv-leg][hidden],.rv-det[hidden]{display:none!important}
+  .rv-dg{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin:10px 0}.rv-dg b{display:block;font-size:17px;font-variant-numeric:tabular-nums}.rv-dg span{font-size:11.5px;color:var(--faint,#8a857c)}
+  .rv-dl{display:grid;border-top:1px solid var(--line,#262626);margin-bottom:6px}.rv-dl .dlrow{display:flex;justify-content:space-between;background:none;border:0;border-bottom:1px solid var(--line,#262626);color:inherit;font:inherit;font-size:13px;cursor:pointer;text-align:left}
   .rv-seg{display:inline-flex;border:1px solid var(--line,#262626);border-radius:999px;padding:2px}.rv-seg button{background:none;border:0;color:var(--mute,#bbb);padding:4px 10px;border-radius:999px;font:inherit;font-size:12.5px;cursor:pointer}
   .rv-seg button[aria-pressed=true]{background:var(--ink,#f4f1ea);color:#000}`;
   document.head.appendChild(css);
@@ -60,7 +63,7 @@
       const [x1,y1]=p(a,R),[x2,y2]=p(b-1e-4,R),[x3,y3]=p(b-1e-4,r),[x4,y4]=p(a,r);
       const d=f>=.9999?`M${c-R},${c}a${R},${R} 0 1,0 ${2*R},0a${R},${R} 0 1,0 -${2*R},0M${c-r},${c}a${r},${r} 0 1,1 ${2*r},0a${r},${r} 0 1,1 -${2*r},0`
         :`M${x1},${y1}A${R},${R} 0 ${big} 1 ${x2},${y2}L${x3},${y3}A${r},${r} 0 ${big} 0 ${x4},${y4}Z`;
-      a=b;return `<path d="${d}" fill="${x.c}" fill-rule="evenodd"><title>${esc(x.k)}: ${m(x.v)}</title></path>`}).join("");
+      a=b;return `<path d="${d}" data-k="${esc(x.k)}" fill="${x.c}" fill-rule="evenodd" style="cursor:pointer;transition:opacity .15s"><title>${esc(x.k)}: ${m(x.v)}</title></path>`}).join("");
     return `<svg viewBox="0 0 140 140" role="img" aria-label="Revenue split">${arcs||`<circle cx="70" cy="70" r="49" fill="none" stroke="#333" stroke-width="22"/>`}
       <text x="70" y="66" text-anchor="middle" fill="currentColor" font-size="15" font-weight="800">${total>=1e4?"$"+(total/1e3).toFixed(1).replace(/\.0$/,"")+"K":m(total)}</text>
       <text x="70" y="82" text-anchor="middle" fill="#8a857c" font-size="9">revenue</text></svg>`;
@@ -76,6 +79,30 @@
     return `<div class="rv-card"><div><h3>${title}</h3><p>${sub}</p></div>
       <div class="rv-pie">${donut(rows,total||1)}<div class="rv-leg">${rows.length?rows.map(x=>`<div><i style="background:${x.c}"></i><span>${esc(lab(x.k))}<small>${x.n} deal${x.n==1?"":"s"} \u00b7 ${total?Math.round(x.v/total*100):0}%</small></span><b>${m(x.v)}</b></div>`).join(""):`<span class="hint">No closed deals yet.</span>`}</div></div>
       <div class="hint">${deals} deal${deals==1?"":"s"} \u00b7 ${m(total)} sold</div></div>`;
+  }
+  let pick=null;
+  function chanCard(rows,scope){
+    const total=rows.reduce((t,x)=>t+x.v,0),deals=rows.reduce((t,x)=>t+x.n,0);
+    rows.forEach(x=>x.c=colFor(x.k));
+    const L={};scope.forEach(l=>{const k=chOf(l);(L[k]=L[k]||[]).push(l)});
+    const leg=rows.length?rows.map(x=>`<div data-rv-k="${esc(x.k)}" style="cursor:pointer"><i style="background:${x.c}"></i><span>${esc(lab(x.k))}<small>${x.n} deal${x.n==1?"":"s"} \u00b7 ${total?Math.round(x.v/total*100):0}%</small></span><b>${m(x.v)}</b></div>`).join(""):`<span class="hint">No closed deals yet.</span>`;
+    const det=rows.map(x=>{const ls=L[x.k]||[],wn=x.leads;
+      return `<div class="rv-det" data-rv-det="${esc(x.k)}" hidden><div style="display:flex;align-items:center;gap:8px"><i style="width:12px;height:12px;border-radius:3px;background:${x.c}"></i><b style="font-size:15px">${esc(lab(x.k))}</b></div>
+        <div class="rv-dg"><div><b>${m(x.v)}</b><span>revenue \u00b7 ${total?Math.round(x.v/total*100):0}%</span></div><div><b>${x.n}</b><span>deal${x.n==1?"":"s"} closed</span></div>
+        <div><b>${m(x.col)}</b><span>collected</span></div><div><b>${x.n?m(x.v/x.n):"\u2013"}</b><span>avg deal</span></div>
+        <div><b>${ls.length}</b><span>leads generated</span></div><div><b>${ls.length?Math.round(x.n/ls.length*100)+"%":"\u2013"}</b><span>close rate</span></div></div>
+        <div class="rv-dl">${wn.map(l=>`<button class="dlrow" data-id="${esc(l.id)}" style="padding:6px 0"><span class="dln">${esc(l.name||"Unnamed")}</span><span class="dlp">${m(l.price)}</span></button>`).join("")}</div>
+        <div class="hint">Tap the slice again or anywhere outside to go back.</div></div>`}).join("");
+    return `<div class="rv-card" id="rvChan"><div><h3>Revenue by channel</h3><p>Where each closed deal came from. Website leads are split by the channel that brought them (Meta ads, Google, search, direct). Hover or tap a slice for that channel's numbers.</p></div>
+      <div class="rv-pie">${donut(rows,total||1)}<div><div class="rv-leg" data-rv-leg>${leg}</div>${det}</div></div>
+      <div class="hint">${deals} deal${deals==1?"":"s"} \u00b7 ${m(total)} sold</div></div>`;
+  }
+  function show(k){
+    const card=document.getElementById("rvChan");if(!card)return;
+    const leg=card.querySelector("[data-rv-leg]");
+    card.querySelectorAll("[data-rv-det]").forEach(d=>d.hidden=d.dataset.rvDet!==k);
+    if(leg)leg.hidden=!!k;
+    card.querySelectorAll("path[data-k]").forEach(p=>p.style.opacity=!k||p.dataset.k===k?"1":".28");
   }
   function render(){
     const v=document.getElementById("v-deals");if(!v)return null;
@@ -97,8 +124,7 @@
         <div class="rv-kpi"><b>${W.length?m(sold/W.length):"\u2013"}</b><span>avg deal</span></div>
         <div class="rv-kpi"><b>${scope.length}</b><span>leads generated</span></div></div>
       <div class="rv-wrap">
-        ${pieCard("Revenue by lead source","How each closed deal first came to us.",bySrc)}
-        ${pieCard("Revenue by channel","Website leads split by the channel that brought them (Meta ads, Google, search, direct).",byCh)}
+        ${chanCard(byCh,scope)}
         <div class="rv-card"><div><h3>Leads by source</h3><p>How many leads each source generated, and how many closed.</p></div>
           <table class="rv-tbl"><thead><tr><th>Source</th><th>Leads</th><th>Closed</th><th>Close rate</th><th>Revenue</th><th>Per lead</th></tr></thead><tbody>
           ${lrows.map(x=>`<tr><td>${esc(lab(x.k))}<div class="rv-bar"><i style="width:${x.leads/maxL*100}%;background:${x.c}"></i></div></td><td>${x.leads}</td><td>${x.won}</td><td>${x.leads?Math.round(x.won/x.leads*100)+"%":"\u2013"}</td><td>${m(x.rev)}</td><td>${x.leads?m(x.rev/x.leads):"\u2013"}</td></tr>`).join("")}
@@ -120,7 +146,12 @@
     if(!v||typeof db==="undefined"||!db){return setTimeout(boot,400)}
     obs.observe(v,{childList:true});paint();loadChannels();
   }
-  document.addEventListener("click",e=>{const b=e.target.closest("[data-rv-range]");if(b){range=b.dataset.rvRange;paint()}});
+  document.addEventListener("click",e=>{const b=e.target.closest("[data-rv-range]");if(b){range=b.dataset.rvRange;pick=null;paint();return}
+    const sl=e.target.closest("#rvChan path[data-k],#rvChan [data-rv-k]");
+    if(sl){const k=sl.dataset.k||sl.dataset.rvK;pick=pick===k?null:k;show(pick);return}
+    if(pick&&!e.target.closest("#rvChan .rv-det")){pick=null;show(null)}});
+  document.addEventListener("mouseover",e=>{if(pick)return;const sl=e.target.closest&&e.target.closest("#rvChan path[data-k]");if(sl)show(sl.dataset.k)});
+  document.addEventListener("mouseout",e=>{if(pick)return;const sl=e.target.closest&&e.target.closest("#rvChan path[data-k]");if(sl&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest("#rvChan path[data-k]")))show(null)});
   boot();
   setInterval(fixSrcSelect,3000);
 })();

@@ -79,6 +79,12 @@
   .ct-kv{display:grid;grid-template-columns:92px 1fr;gap:6px 10px;font-size:13px}
   .ct-kv span{color:var(--faint)}
   .ct-tagged{display:flex;gap:6px;flex-wrap:wrap}
+  .ct-rv{background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:10px}
+  .ct-rvh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .ct-rvg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:12px}@media(max-width:700px){.ct-rvg{grid-template-columns:1fr}}
+  .ct-rv textarea{width:100%;font:inherit;font-size:13px}
+  .ct-rej{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:8px}
+  .ct-st.review{background:rgba(251,227,168,.14);color:var(--glow)}.ct-st.approved{background:rgba(143,209,158,.14);color:var(--ok)}.ct-st.rejected,.ct-st.skipped{background:var(--line);color:var(--faint)}
   .ct-warn{font-size:12.5px;background:rgba(143,184,232,.08);border:1px solid rgba(143,184,232,.3);color:#b9d3f2;border-radius:10px;padding:8px 10px}
   </style>`);
 
@@ -154,7 +160,7 @@
       const L=posts.filter(p=>p.platform===k&&p.status!=="idea"&&p.status!=="deleted").sort((x,y)=>String(y.posted_at||y.scheduled_for||y.created_at).localeCompare(String(x.posted_at||x.scheduled_for||x.created_at)));
       const live=L.filter(p=>p.status==="posted").length,next=L.filter(p=>p.status==="scheduled"||p.status==="queued").length,dr=L.filter(p=>p.status==="draft").length;
       const empty=k==="tiktok"?`<div class="ct-empty"><b>TikTok isn't connected</b>Make a TikTok business account, then connect it in Buffer. The engine starts posting here the next morning.<a class="btn primary sm" href="https://publish.buffer.com/channels/connect" target="_blank" rel="noopener">Connect TikTok</a></div>`
-        :`<div class="ct-empty"><b>No ${label} posts yet</b>${chOn(k)?`Connected through Buffer. The engine posts here 3 times a day.`:`The Content engine posts here twice a day once ${label} is connected in Buffer.`}<a class="btn sm" href="https://publish.buffer.com/channels/connect" target="_blank" rel="noopener">Open Buffer</a></div>`;
+        :`<div class="ct-empty"><b>No ${label} posts yet</b>${chOn(k)?`Connected through Buffer. The engine posts here 3 times a day, after you approve them.`:`The Content engine posts here twice a day once ${label} is connected in Buffer.`}<a class="btn sm" href="https://publish.buffer.com/channels/connect" target="_blank" rel="noopener">Open Buffer</a></div>`;
       return `<div class="ct-col"><div class="ct-ch"><div class="lg" style="background:${bg}">${lg}</div><div><b>${label}</b><small>${live} posted · ${next} queued${dr?` · ${dr} to approve`:""}</small></div><div class="n">${L.length}</div></div>
         <div class="ct-list">${L.length?L.map(postCard).join(""):empty}</div></div>`}).join("")}</div>`;
   }
@@ -164,15 +170,54 @@
     return `<div class="ct-conn"><b>Buffer</b>${pill("facebook","Facebook")}${pill("instagram","Instagram")}${pill("tiktok","TikTok")}<span class="sp"></span><small>${lr}</small><a class="btn sm" href="${BUF}" target="_blank" rel="noopener">Open Buffer ↗</a></div>`;
   }
   const chOn=k=>(chans.find(x=>x.platform===k)||{}).status==="connected";
+  const SLOTS={am:"9:00 AM",mid:"1:00 PM",pm:"7:00 PM"},SORD={am:0,mid:1,pm:2};
+  const REASONS=[["wrong_photo","Wrong photo"],["already_posted","Already posted"],["bad_headline","Bad headline"],["ugly","Looks off"],["too_salesy","Too salesy"],["not_local","Not local enough"],["other","Other"]];
+  let rej=null;
+  function groups(st){
+    const g={};posts.filter(p=>st.includes(p.status)&&p.for_date&&p.slot).forEach(p=>{const k=p.for_date+"|"+p.slot;(g[k]=g[k]||{k,date:p.for_date,slot:p.slot,rows:[]}).rows.push(p)});
+    return Object.values(g).sort((a,b)=>a.date.localeCompare(b.date)||(SORD[a.slot]-SORD[b.slot]));
+  }
+  const dayName=d=>{const t=new Date(d+"T12:00");const td=new Date();td.setHours(12,0,0,0);const diff=Math.round((t-td)/864e5);return diff===0?"Today":diff===1?"Tomorrow":t.toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"})};
+  function media(p){const u=p.media_url||"";return /\.mp4/i.test(u)?`<video src="${esc(u)}" controls playsinline preload="metadata" style="width:100%;max-height:420px;background:#000;border-radius:10px"></video>`:`<img src="${esc(u)}" alt="" style="width:100%;max-height:420px;object-fit:contain;background:#000;border-radius:10px">`}
+  function reviewCard(g){
+    const fb=g.rows.find(r=>r.platform==="facebook"),ig=g.rows.find(r=>r.platform==="instagram"),p=ig||fb;
+    const a=assets.find(x=>x.id===p.asset_id)||{};
+    const open=rej===g.k;
+    return `<div class="ct-rv" data-grp="${esc(g.k)}"><div class="ct-rvh"><b>${esc(dayName(g.date))} · ${SLOTS[g.slot]||g.slot}</b><span class="ct-st review">needs approval</span></div>
+      <div class="ct-rvg"><div>${media(p)}</div><div style="display:grid;gap:8px;align-content:start">
+        <div style="font-family:var(--display);font-size:17px">${esc(p.headline||"")}</div>
+        <div class="hint">${esc([(CONCEPTS.find(c=>c[0]===p.concept)||[,p.concept])[1],p.format&&p.format.replace("_"," "),a.source==="bosso"?"Brand footage":a.source==="yuzu"?"Our install":"",a.title].filter(Boolean).join(" · "))}</div>
+        ${ig?`<label class="plabel">Instagram caption</label><textarea class="input" rows="4" data-cap="${esc(ig.id)}">${esc(ig.caption||"")}</textarea>`:""}
+        ${fb?`<label class="plabel">Facebook caption</label><textarea class="input" rows="3" data-cap="${esc(fb.id)}">${esc(fb.caption||"")}</textarea>`:""}
+        ${open?`<div class="ct-rej"><div class="plabel">What's wrong with it?</div><div class="ct-chips">${REASONS.map(([k,l])=>`<button class="ct-chip" data-rr="${k}">${l}</button>`).join("")}</div>
+          <textarea class="input" rows="2" id="rjNote" placeholder="Anything the engine should know (optional)"></textarea>
+          <label style="display:flex;gap:8px;align-items:center;font-size:13px"><input type="checkbox" id="rjRep" checked> Make a replacement for this slot</label>
+          <div class="actions"><button class="btn sm danger" data-rj-go="${esc(g.k)}">Reject</button><button class="btn sm ghost" data-rj-x>Cancel</button></div></div>`
+        :`<div class="actions"><button class="btn sm primary" data-ap="${esc(g.k)}">✓ Approve</button><button class="btn sm ghost" data-rj="${esc(g.k)}">✕ Reject</button></div>`}
+      </div></div></div>`;
+  }
   function approve(){
-    const D=posts.filter(p=>p.status==="draft").sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)));
-    const Q=posts.filter(p=>p.status==="scheduled"||p.status==="queued").sort((a,b)=>String(a.scheduled_for||"").localeCompare(String(b.scheduled_for||"")));
-    const tag=p=>`<div style="font-size:12px;font-weight:800;text-transform:capitalize;color:${p.platform==="facebook"?"#6ea8ff":"#f08cc0"}">${esc(p.platform)}</div>`;
-    return conn()+`<div class="hint" style="margin-bottom:8px">The engine posts 3 times a day on its own (8:43am · 12:43pm · 6:43pm). Each post is scheduled in Buffer about 20 minutes ahead, so you can still open Buffer and edit or delete it before it goes out. Any drafts you make yourself show up here too.</div>
-      <h3 style="margin:6px 0 8px;font-size:15px">Drafts · ${D.length}</h3>
-      ${D.length?`<div class="ct-appr">${D.map(p=>`<div>${tag(p)}${postCard(p)}</div>`).join("")}</div>`:`<div class="ct-empty"><b>Nothing waiting</b>Engine posts skip drafts now and go straight to the queue below.</div>`}
-      <h3 style="margin:18px 0 8px;font-size:15px">Scheduled · ${Q.length}</h3>
-      ${Q.length?queueList(Q):`<div class="hint">Nothing queued right now.</div>`}`;
+    const R=groups(["review"]),A=groups(["approved"]),S=posts.filter(p=>p.status==="scheduled"||p.status==="queued").sort((a,b)=>String(a.scheduled_for||"").localeCompare(String(b.scheduled_for||"")));
+    const X=groups(["rejected","skipped"]).slice(-6).reverse();
+    return conn()+`<div class="hint" style="margin-bottom:10px">Every night at 8:47pm the engine builds the next day's 3 posts (9am · 1pm · 7pm). Approve them here. Only approved posts go to Buffer, and anything you reject (with a reason) teaches the engine what not to make. Posts nobody approves never go out.</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:6px 0 8px"><h3 style="margin:0;font-size:15px">Needs your approval · ${R.length}</h3>${R.length>1?`<button class="btn sm primary" data-ap-all>✓ Approve all ${R.length}</button>`:""}</div>
+      ${R.length?`<div style="display:grid;gap:12px">${R.map(reviewCard).join("")}</div>`:`<div class="ct-empty"><b>Nothing to approve</b>Tomorrow's posts show up here after 8:47pm.</div>`}
+      <h3 style="margin:18px 0 8px;font-size:15px">Approved · ${A.length}</h3>
+      ${A.length?`<div class="ct-list" style="max-height:none;padding:0">${A.map(g=>`<div style="display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center"><div style="font-size:12.5px;color:var(--mute)">${esc(dayName(g.date))}<div style="font-weight:700;color:var(--ink)">${SLOTS[g.slot]}</div></div>${postCard(g.rows[0])}</div>`).join("")}</div><div class="hint">These go into Buffer at the next run (7:47am, 11:47am or 5:47pm) before their time.</div>`:`<div class="hint">Nothing approved yet.</div>`}
+      <h3 style="margin:18px 0 8px;font-size:15px">Scheduled in Buffer · ${S.length}</h3>
+      ${S.length?queueList(S):`<div class="hint">Nothing scheduled right now.</div>`}
+      ${X.length?`<h3 style="margin:18px 0 8px;font-size:15px">Recently rejected or skipped</h3><div class="ct-list" style="max-height:none;padding:0">${X.map(g=>{const r=g.rows[0];return `<div><div class="hint">${esc(dayName(g.date))} ${SLOTS[g.slot]} · ${r.status==="skipped"?"not approved in time":esc((REASONS.find(x=>x[0]===r.review_reason)||[,r.review_reason||"rejected"])[1])}${r.review_note?` · “${esc(r.review_note)}”`:""}</div>${postCard(r)}</div>`}).join("")}</div>`:""}`;
+  }
+  async function saveGroup(k,patch){
+    const g=groups(["review"]).find(x=>x.k===k);if(!g)return;
+    for(const r of g.rows){
+      const ta=document.querySelector(`[data-cap="${r.id}"]`);const cap=ta?ta.value:r.caption;
+      const upd={...patch,caption:cap,reviewed_at:new Date().toISOString()};
+      const {error}=await db.from("content_posts").update(upd).eq("id",r.id);
+      if(error){toast(error.message);return false}
+      Object.assign(r,upd);
+    }
+    return true;
   }
   function insights(){
     const P=posts.filter(p=>p.status==="posted"&&p.platform!=="meta_ads"&&p.metrics&&Object.keys(p.metrics).length);
@@ -228,13 +273,13 @@
     const live=posts.filter(p=>p.status==="posted"&&p.platform!=="meta_ads"),q=posts.filter(p=>p.status==="scheduled"||p.status==="queued"),dr=posts.filter(p=>p.status==="draft");
     const fresh=assets.filter(a=>!postsFor(a.id).some(p=>p.platform!=="meta_ads"&&USED.includes(p.status))).length;
     v.innerHTML=`<div class="ct-hd"><div><h2>Content</h2><p>Everything we can post, and everywhere it's been posted. Nothing goes out twice.</p></div>
-      <div class="ct-seg">${[["library","Library"],["posted","Posted"],["insights","Insights"],["approve","Queue"+(dr.length?` (${dr.length})`:"")]].map(([k,l])=>`<button data-ct-sub="${k}" aria-pressed="${sub===k}">${l}</button>`).join("")}</div></div>
+      <div class="ct-seg">${[["library","Library"],["posted","Posted"],["insights","Insights"],["approve","Approve"+(posts.some(p=>p.status==="review")?` (${groups(["review"]).length})`:"")]].map(([k,l])=>`<button data-ct-sub="${k}" aria-pressed="${sub===k}">${l}</button>`).join("")}</div></div>
       ${err?`<div class="empty" style="color:var(--bad)">${esc(err)}</div>`:""}
       <div class="ct-kpis">
         <div class="ct-kpi"><b>${assets.length}</b><span>in the library</span></div>
         <div class="ct-kpi"><b>${fresh}</b><span>never posted</span></div>
         <div class="ct-kpi"><b>${live.length}</b><span>posted organic</span></div>
-        <div class="ct-kpi"><b>${dr.length}</b><span>to approve</span></div>
+        <div class="ct-kpi"><b>${groups(["review"]).length}</b><span>to approve</span></div>
         <div class="ct-kpi"><b>${assets.filter(a=>a.source==="yuzu"&&a.kind!=="ad").length}</b><span>our own installs</span></div>
       </div>
       ${sub==="library"?library():sub==="posted"?posted():sub==="insights"?insights():sub==="approve"?approve():queue()}`;
@@ -297,6 +342,17 @@
     if(t.closest("[data-ct-retire]")){retire();return}
     const sr=t.closest("[data-ct-src]");if(sr){setField({source:sr.dataset.ctSrc},sr.dataset.ctSrc==="yuzu"?"Marked as our install":"Marked as brand footage");return}
     if(t.closest("[data-ct-people]")){setField({people:false},"Cleared: the engine can use it");return}
+    const keepCaps=()=>document.querySelectorAll("[data-cap]").forEach(ta=>{const r=posts.find(x=>String(x.id)===ta.dataset.cap);if(r)r.caption=ta.value});
+    const ap=t.closest("[data-ap]");if(ap){(async()=>{ap.disabled=true;if(await saveGroup(ap.dataset.ap,{status:"approved",review_reason:null}))toast("Approved \u2713 it goes to Buffer before its time");render()})();return}
+    if(t.closest("[data-ap-all]")){(async()=>{for(const g of groups(["review"]))if(!(await saveGroup(g.k,{status:"approved",review_reason:null})))break;toast("All approved \u2713");render()})();return}
+    const rj=t.closest("[data-rj]");if(rj){keepCaps();rej=rj.dataset.rj;render();return}
+    if(t.closest("[data-rj-x]")){keepCaps();rej=null;render();return}
+    const rr=t.closest("[data-rr]");if(rr){document.querySelectorAll("[data-rr]").forEach(b=>b.setAttribute("aria-pressed",b===rr));rr.closest(".ct-rej").dataset.reason=rr.dataset.rr;return}
+    const go=t.closest("[data-rj-go]");if(go){const box=go.closest(".ct-rej"),reason=box.dataset.reason;if(!reason){toast("Pick what's wrong so the engine learns");return}
+      (async()=>{go.disabled=true;const note=($("#rjNote")?.value||"").trim(),rep=!!$("#rjRep")?.checked;
+        if(await saveGroup(go.dataset.rjGo,{status:"rejected",review_reason:reason,review_note:note||null,want_replacement:rep})){
+          if(reason==="already_posted"){const g=posts.find(x=>x.for_date+"|"+x.slot===go.dataset.rjGo&&x.asset_id);if(g){const a=assets.find(x=>x.id===g.asset_id);if(a){const meta={...(a.meta||{}),posted_before:true};await db.from("content_assets").update({meta}).eq("id",a.id);a.meta=meta}}}
+          toast(rep?"Rejected. A replacement gets built at the next run":"Rejected. The engine will learn from it");rej=null;render()}})();return}
     if(t.closest("[data-ct-copy]")){const a=assets.find(x=>x.id===openA);if(a)navigator.clipboard?.writeText(a.url).then(()=>toast("Link copied"),()=>toast(a.url));return}
   });
   document.addEventListener("input",e=>{if(e.target.id==="ct-q"){F.q=e.target.value;clearTimeout(render.t);render.t=setTimeout(()=>{render();const i=$("#ct-q");if(i){i.focus();i.setSelectionRange(i.value.length,i.value.length)}},250)}});
