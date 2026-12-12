@@ -34,6 +34,11 @@ Summarize in the run summary what you avoided because of Eric's feedback.
 
 ## 0. Start the run
 Insert into `automation_runs` (automation_id `content-engine`, status `running`, started_at now(), summary 'BUILD' or 'SCHEDULE') and keep its id.
+Read CRM settings: `select data from content_config where id=1` → `data.engine`:
+- `enabled=false` → finish the run as status `paused`, do nothing else.
+- `useBrand=false` → never pick `source='bosso'` assets.
+- `autoReplace=false` → skip step 3a (replacements).
+- `maxPerRun` caps how many new posts a run builds.
 Clone: `git clone --depth 1 -b yuzu-ad-media https://github.com/efleming531/shadow-clone` (engine code in `engine/`).
 
 ## 1. Check channels + sync (every run)
@@ -41,6 +46,16 @@ Buffer `list_channels`; keep facebook (page) / instagram (business). None → st
 `update content_channels set last_sync_at=now(), status=...` for facebook/instagram/tiktok.
 For every content_posts row with a buffer_id: Buffer `get_post` → status scheduled/posted (sent, set posted_at)/failed (store error)/deleted (gone from Buffer). For sent posts older than 48h with no metrics: store reach/views/likes/comments/shares/saves/clicks in `metrics`, set `metrics_at`.
 Import Buffer posts on those two channels that have no content_posts row (Eric posting by hand): asset_id null, created_by 'buffer-import'.
+When a row flips to `posted`, add 1 to `content_ideas.uses` for its `idea_id` (once per for_date+slot, not per platform).
+Backfill: any row in ('review','approved') with `scheduled_for` null gets its slot time (am 09:00, mid 13:00, pm 19:00 America/New_York on for_date).
+Count Eric's verdicts into ideas: for rows reviewed since the last run, `approvals+1` (approved) or `rejections+1` (rejected) on their idea_id (once per for_date+slot).
+
+## 1b. Footage intake + gauge (every run)
+New clips come in through the Drive folder in `content_config.data.driveFolderId`.
+- Google Drive `search_files` with `parentId = '<folder>'` (and subfolders) for video/image files whose id isn't already in `content_assets.meta->>'drive_id'`.
+- If the shell can reach `drive.usercontent.google.com`: download each new file to its own empty folder, probe it (ffprobe: duration, w/h, orientation), make a 480px thumb, LOOK at 2–3 frames and tag `colors`, `daynight`, `concepts`, `scene` (house + look, e.g. "Brick colonial, Eagles green"), and `people` (true if any person, face, plate or house number is visible). Commit file + thumb to `library/files` / `library/thumbs`, insert into `content_assets` (source 'yuzu', status 'active', folder 'Drive · Footage', meta.drive_id). If a new asset matches an open `content_shoot_requests` row (same concept and the described shot), set that row `status='filled', filled_by_asset=<id>`.
+- If the host is blocked: don't retry. Note "N new clips waiting in Drive (downloads blocked; allow drive.usercontent.google.com in Claude settings → Capabilities)" in the summary.
+Gauge: count fresh `yuzu` clips (passing every NEW ONLY rule). Under 10 → the BUILD run summary adds "need new footage — film next: <top 3 open content_shoot_requests by priority, in-season first>". Say it once a day (BUILD run), not every run.
 
 ## 2. BUILD run (8:47pm): make tomorrow's 3 posts
 for_date = tomorrow (ET). For each slot am / mid / pm with no content_posts row for that for_date+slot in ('review','approved','scheduled','posted'):
@@ -50,11 +65,14 @@ for_date = tomorrow (ET). For each slot am / mid / pm with no content_posts row 
    - Feb 15 – May: accent, invisible_day, backyard, security, install, price, location.
    - Jun – Jul 4: july4, backyard, accent. Jul 5 – Aug: backyard, accent, security.
    - Sep – Oct: halloween, game_day, holiday, accent.
-   Idea = `content_ideas` (status active) for the concept: highest score (null 0), then fewest uses, skipping headlines used in 14 days and anything LEARN FROM ERIC excludes.
+   Idea = `content_ideas` (status active) for the concept: highest score (null 0), then approval rate (approvals/(approvals+rejections)), then fewest uses, skipping anything LEARN FROM ERIC excludes.
+   **Explore / exploit:** 2 of the 3 daily slots use the best proven concept+format+hook_style (Eric's approval rate first, then performance score). 1 slot per day is an experiment: a concept, format or hook_style not used in the last 14 days. Mark it `experiment=true`. Experiments are how the engine finds what works next.
+   **Headline check (hard):** before saving, compare against every headline in content_posts for the last 14 days and every row already saved for this for_date (case-insensitive, ignore punctuation). If it matches or nearly matches (same first 4 words), write a new headline. Never reuse a headline within 14 days.
 2. Asset from `content_assets` passing every rule above; prefer `yuzu` over `bosso`; `kind='clip'` for clip_reel, `photo` for photo/headline_static; ads (`kind='ad'`) use format `ad_repost`.
 3. Render: `python3 engine/render.py '<plan json>' out/` (format, asset_url, asset_kind, headline, sub, slug `YYYYMMDD-am|mid|pm`). Look at the result (open the image / a video frame); fix cut-off text by shortening the headline.
 4. Host: commit to `posts/YYYY/MM/<slug>.<ext>` on `yuzu-ad-media`, push (pull --rebase on reject). URL `https://cdn.jsdelivr.net/gh/efleming531/shadow-clone@<commit>/posts/YYYY/MM/<file>`.
-5. Save for review: one content_posts row per platform (facebook, instagram): asset_id, platform, kind 'organic', status 'review', for_date, slot, scheduled_for (slot time with ET offset), headline, caption (idea caption + 3–5 local hashtags; Facebook version ends with yuzulighting.com, Instagram says "link in bio"), concept, format, media_url, batch (= for_date), run_id, created_by 'engine'.
+   **Copy that stops the scroll:** the first line of the caption is the hook, 8 words or fewer, and it must work with the sound off. Rotate hook styles and save the one you used as `hook_style`: `question` ("Can you spot the lights?"), `pov` ("POV: you never climb a ladder again"), `contrast` ("Day vs night, same house"), `number` ("3 looks, 1 house, 0 ladders"), `local` ("Another one lit up in <town>" — yuzu footage only), `seasonal` ("Eagles Sunday, house is ready"). Then 1–2 lines of value (all-year use, app control, hidden by day, no ladders) in "we" voice and a soft CTA (free design visit). Never "$ off", discounts or sales.
+5. Save for review: one content_posts row per platform (facebook, instagram): asset_id, idea_id, hook_style, experiment, platform, kind 'organic', status 'review', for_date, slot, scheduled_for (slot time with ET offset — required, never null), headline, caption (idea caption + 3–5 local hashtags; Facebook version ends with yuzulighting.com, Instagram says "link in bio"), concept, format, media_url, batch (= for_date), run_id, created_by 'engine'.
 Summary line: "3 posts ready to approve for <day> in the CRM (Content → Approve)" — this goes to Eric's phone.
 
 ## 3. SCHEDULE runs (7:47am, 11:47am, 5:47pm)
@@ -68,7 +86,13 @@ b. Schedule approved: rows with status 'approved' and no buffer_id, scheduled_fo
 c. Expire: rows still 'review' whose scheduled_for has passed → status 'skipped'.
 
 ## 4. Learn (Sunday 8:47pm BUILD run, after building)
-Rank concepts and formats by Eric's approval rate (30 days) and performance score (engagements / max(reach,1) × 100). Pause the bottom 20% of ideas with ≥3 scored uses. Write 3 new headline+caption ideas for the top 2 concepts as `status='active'`, shaped by what Eric approved and his rejection notes. Summarize in one paragraph.
+Score every posted row with metrics: score = (likes + comments×3 + shares×4 + saves×4) / max(reach or views, 1) × 100. Write the average for each idea into `content_ideas.score`.
+Rank concepts, formats, hook_styles and footage traits (colors, daynight, clip length) by Eric's approval rate (30 days) and score.
+- Pause the bottom 20% of ideas with ≥3 scored uses or ≥2 rejections.
+- Experiments that beat the median score → write 2 more ideas in that style (they graduate). Experiments below median twice → stop trying that combo for 30 days.
+- Write 3 new headline+caption ideas for the top 2 concepts as `status='active'` with a `hook_style`, shaped by what Eric approved and his rejection notes.
+- Refresh `content_shoot_requests` (the film-next list): close rows that are filled or out of season (`status='expired'`); add up to 3 new ones from the biggest gaps: in-season concepts with fewer than 3 fresh yuzu clips, the top-scoring concepts/looks (film more of what works), and anything Eric asked for in review notes. Keep at most 10 open. Each row says what to film, how (angle, time of day, length), and why. Never ask for shots with faces, plates or house numbers.
+Summary paragraph: what's winning, what got paused, which experiment graduated, and "Film this week: <top 3 shoot requests>".
 
 ## 5. Finish
 Update the run: status `ok` (or `error` with reason), finished_at, summary, node_results jsonb keyed by flow node id:
