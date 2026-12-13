@@ -3,9 +3,13 @@
 usage: python3 render.py '<json plan>' OUTDIR
 plan = {"format": "headline_static"|"clip_reel"|"photo"|"ad_repost",
         "asset_url": "...", "asset_kind": "clip"|"photo"|"ad", "headline": "...", "sub": "...",
-        "cta": "Tap for your free design →", "local": true|false, "slug": "..."}
+        "cta": "Tap for your free design →", "local": true|false, "slug": "...",
+        "audio": "music"|"original", "music": "<track name, optional>", "concept": "..."}
+Audio rule (Eric, 2026-12-13): every video is muted and gets a music bed from library/music,
+unless Eric talking IS the content (asset meta.audio = 'original') -> keep his voice, no music.
+format "music_only": take an already-rendered video and only swap its sound (mute + music).
 Prints JSON: {"files":[{"path":..., "kind":"image"|"video", "use":"feed"|"reel"}]}"""
-import json, os, sys, subprocess, urllib.request, tempfile
+import json, os, sys, subprocess, urllib.request, tempfile, glob
 from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 H=os.path.dirname(os.path.abspath(__file__)); FD=H+'/fonts/'
 NAVY=(14,22,37); GOLD=(235,201,78); WHITE=(255,255,255)
@@ -74,8 +78,25 @@ def clip_reel(src,plan,out,W=1080,Hh=1920):
     ec=tmp+'/end.png';end_card(W,Hh,ec,'Book your free design →');b=tmp+'/b.mp4'
     subprocess.run(['ffmpeg','-v','error','-y','-loop','1','-t','2.5','-i',ec,'-vf','fps=30,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','21',b],check=True)
     l=tmp+'/l.txt';open(l,'w').write(f"file '{a}'\nfile '{b}'\n")
-    subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',l,'-f','lavfi','-i','anullsrc=r=44100:cl=stereo','-shortest','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',out],check=True)
-    return out
+    sil=tmp+'/silent.mp4';subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','0','-i',l,'-an','-c:v','libx264','-preset','veryfast','-crf','22','-pix_fmt','yuv420p',sil],check=True)
+    return set_audio(sil,plan,out,src,d)
+MUSIC=os.path.normpath(H+'/../library/music')
+CONCEPT_MUSIC={'holiday':'holiday-glow','game_day':'game-day','july4':'game-day','halloween':'warm-night'}
+def music_track(plan):
+    n=plan.get('music') or CONCEPT_MUSIC.get(plan.get('concept',''),'warm-night');p=f'{MUSIC}/{n}.m4a'
+    return p if os.path.exists(p) else sorted(glob.glob(MUSIC+'/*.m4a'))[0]
+def vdur(p): return float(json.loads(subprocess.run(['ffprobe','-v','error','-print_format','json','-show_format',p],capture_output=True,text=True).stdout)['format']['duration'])
+def set_audio(video,plan,out,orig_src=None,orig_len=None):
+    """Mute the video and lay music under it, or keep the original voice when plan audio == 'original'."""
+    d=vdur(video)
+    if plan.get('audio')=='original' and orig_src:
+        ol=orig_len or d
+        af=f"[1:a]atrim=0:{ol},asetpts=PTS-STARTPTS,loudnorm=I=-16:TP=-1.5,apad,atrim=0:{d}[a]"
+        cmd=['ffmpeg','-v','error','-y','-i',video,'-i',orig_src,'-filter_complex',af,'-map','0:v','-map','[a]']
+    else:
+        af=f"[1:a]volume=0.8,afade=t=in:d=0.3,afade=t=out:st={max(d-1.2,0)}:d=1.2,atrim=0:{d}[a]"
+        cmd=['ffmpeg','-v','error','-y','-i',video,'-stream_loop','-1','-i',music_track(plan),'-filter_complex',af,'-map','0:v','-map','[a]']
+    subprocess.run(cmd+['-c:v','copy','-c:a','aac','-b:a','160k','-shortest','-movflags','+faststart',out],check=True);return out
 def main():
     plan=json.loads(sys.argv[1]);od=sys.argv[2];os.makedirs(od,exist_ok=True);tmp=tempfile.mkdtemp()
     ext=os.path.splitext(plan['asset_url'].split('?')[0])[1] or '.mp4';src=fetch(plan['asset_url'],tmp+'/src'+ext)
@@ -86,6 +107,8 @@ def main():
         files.append({'path':photo_plain(src,plan.get('asset_kind'),plan,f'{od}/{slug}-feed.jpg'),'kind':'image','use':'feed'})
     elif fmt=='clip_reel':
         files.append({'path':clip_reel(src,plan,f'{od}/{slug}-reel.mp4'),'kind':'video','use':'reel'})
+    elif fmt=='music_only':
+        files.append({'path':set_audio(src,plan,f'{od}/{slug}-reel.mp4',src),'kind':'video','use':'reel'})
     elif fmt=='ad_repost':
         import shutil;p=f'{od}/{slug}{ext}';shutil.copy(src,p);files.append({'path':p,'kind':'video' if ext=='.mp4' else 'image','use':'reel' if ext=='.mp4' else 'feed'})
     print(json.dumps({'files':files}))
