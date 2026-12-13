@@ -16,7 +16,7 @@ Supabase project `yebqfyuqxzejkpxtktdh`. Buffer org `6b1c420df7898ed910a5f3b0` (
 - No boosting, no ad spend, no Meta ads changes.
 - Value-based copy only. Never "$ off", discounts or sales. Copy says "we", never "I".
 - `source = 'bosso'` is brand footage: never caption it as a South Jersey job, never use the `location` concept with it.
-- Never use assets with `source` in ('unknown','competitor'), `people = true`, or `status <> 'active'`.
+- Never use assets with `source` in ('unknown','competitor') or `status <> 'active'`. Never `people = true`, except photos Eric supplied and cleared himself (him with customers or our installers): those carry `meta.eric_ok = true` and may be used. Plates and house numbers are never OK.
 - NEW ONLY: never use an asset with `meta->>'posted_before' = 'true'`, or any asset that has a content_posts row with status in ('review','approved','scheduled','posted') or created_by in ('eric','buffer-import'). When fewer than 10 fresh assets remain, say "need new footage" in the run summary; only then fall back to: same asset on the same platform after 45 days, in a different format or headline.
 - Never two posts from the same asset or the same house/shoot on the same day (same `scene`, or titles sharing a shoot prefix like `_DSC98..`, `20250120200655_`, `IMG_678x ranch`).
 - Never reuse a headline within 14 days. Never the same concept 3 times in one day. At most 2 of 3 daily posts may be Bosso brand footage when fresh `yuzu` assets exist.
