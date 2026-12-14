@@ -94,7 +94,8 @@ c. Expire: rows still 'review' whose scheduled_for has passed → status 'skippe
 
 ## 4. Learn (Sunday 8:47pm BUILD run, after building)
 Score every posted row with metrics: score = (likes + comments×3 + shares×4 + saves×4) / max(reach or views, 1) × 100. Write the average for each idea into `content_ideas.score`.
-Rank concepts, formats, hook_styles and footage traits (colors, daynight, clip length) by Eric's approval rate (30 days) and score.
+Funnel scoring (proposal #2, approved by Eric 2026-12-13): for each posted row also count website visits, leads and booked design visits it drove (from `site_events` and `leads`, matched by the post's tagged links), and rank ideas by those first (booked visits, then leads, then visits) and engagement score second. The weekly summary reports visits, leads and booked visits from organic.
+Rank concepts, formats, hook_styles and footage traits (colors, daynight, clip length) by Eric's approval rate (30 days), then funnel results, then score.
 - Pause the bottom 20% of ideas with ≥3 scored uses or ≥2 rejections.
 - Experiments that beat the median score → write 2 more ideas in that style (they graduate). Experiments below median twice → stop trying that combo for 30 days.
 - Write 3 new headline+caption ideas for the top 2 concepts as `status='active'` with a `hook_style`, shaped by what Eric approved and his rejection notes.
