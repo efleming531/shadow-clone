@@ -1,7 +1,7 @@
 /* ---------- crm-44.js: Recruiting (Dec 21 2026) ----------
    Team > Recruiting. One page, six views:
      Pipeline  – sales and installer recruits by stage (Intro, Needs 1:1, Paperwork, Training, Certified, Active, Out), your personal
-                 apply link, a recruit sheet with the stage actions (approve after the 1:1, verify paperwork, Bosso training request,
+                 apply link, a recruit sheet with the stage actions (approve after the 1:1, verify paperwork, Bosso training request with course picks,
                  Skool invite, portal link by text or email), notes.
      Training  – modules, lessons (video / text / link) and quizzes for the rep portal, in three phases: Intro (pre-portal),
                  Core (must finish + pass to get certified) and Advanced (after certification). Owners/admins edit; changes save as you type.
@@ -141,10 +141,10 @@
       <div class="rc-card"><h3>Next step</h3><div class="rc-row">${a.join("")||'<span class="rc-mute">Nothing to do here.</span>'}</div>
         ${r.stage==="approved"?`<div class="rc-mute">${docs.submitted?`Signed as "${E(docs.signed_name)}" on ${when(docs.signed_at)}. Check their documents, then verify.`:"They haven't signed yet. Verifying opens their training either way."}</div>`:""}
         ${r.stage==="training"||r.stage==="certified"||r.stage==="active"?`<div class="rc-mute">Core lessons ${r.lessons_done}/${r.lessons_total} · quizzes ${r.quizzes_passed}/${r.quizzes_total}</div>`:""}</div>
-      ${r.track==="installer"&&["approved","training","certified","active"].includes(r.stage)?`<div class="rc-card"><h3>Bosso dealer training</h3>
-        ${bo.requested_at?`<div class="rc-mute">Requested ${when(bo.requested_at)} by ${E(nameOf(bo.by))}, sent to ${E(bo.to)}.</div>`:`<div class="rc-g2"><label class="rc-f">Start date<input class="rc-in" id="rcBS" placeholder="e.g. Jan 12 or ASAP"></label><label class="rc-f">Notes for Bosso<input class="rc-in" id="rcBN"></label></div>
-          <div class="rc-row"><button class="btn sm primary" type="button" data-rc="bosso">Email Bosso the request</button><span class="rc-mute">Sends from the Yuzu address with ${E(first)}'s name, email and phone.</span></div>`}
-        <div class="rc-row">${sk.invited_at?`<span class="rc-tag ok">Skool invite sent ${day(sk.invited_at)}</span>`:`<button class="btn sm" type="button" data-rc="set" data-v="skool">Mark Skool invite sent</button>`}</div></div>`:""}
+      ${["approved","training","certified","active"].includes(r.stage)?`<div class="rc-card"><h3>Bosso training</h3>
+        ${bo.requested_at?`<div class="rc-mute">Requested ${when(bo.requested_at)} by ${E(nameOf(bo.by))}, sent to ${E(bo.to)}${bo.courses?": "+E(bo.courses):""}.</div>`:`<div class="rc-row"><label class="rc-row"><input type="checkbox" id="rcBT" ${r.track==="installer"?"checked":""}> Technician training course</label><label class="rc-row"><input type="checkbox" id="rcBSl" ${r.track==="sales"?"checked":""}> Sales training course</label></div>
+          <div class="rc-row"><button class="btn sm primary" type="button" data-rc="bosso">Email Bosso the request</button><span class="rc-mute">Sends ${E(first)}'s name and email${r.email?"":" (add their email first)"} from the Yuzu address.</span></div>`}
+        ${r.track==="installer"?`<div class="rc-row">${sk.invited_at?`<span class="rc-tag ok">Skool invite sent ${day(sk.invited_at)}</span>`:`<button class="btn sm" type="button" data-rc="set" data-v="skool">Mark Skool invite sent</button>`}</div>`:""}</div>`:""}
       <div class="rc-card"><h3>Their portal</h3><div class="rc-link">${E(portal(r))}</div><div class="rc-row"><button class="btn sm" type="button" data-rc="copy" data-v="${E(portal(r))}">Copy link</button>${ph?`<a class="btn sm" href="sms:+1${ph}?&body=${encodeURIComponent(txt)}">Text it</a>`:""}${r.email?`<button class="btn sm" type="button" data-rc="mail">Email it</button>`:""}</div></div>
       ${adm()?`<div class="rc-card"><h3>CRM login</h3><div class="rc-row"><input class="rc-in rc-grow" id="rcLE" type="email" placeholder="Their CRM login email" value="${E(r.login_email||"")}"><button class="btn sm" type="button" data-rc="login">Save</button></div><div class="rc-mute">Link their CRM login once you add them on the Team page. That's what ties their installs to ${E(nameOf(r.recruiter_email)||"their recruiter")} for overrides.</div></div>`:""}
       ${Object.keys(ans).length?`<div class="rc-card"><h3>Application</h3><div class="rc-qa">${Object.keys(ans).map(k=>`<div><b>${E(k)}</b>${E(ans[k])}</div>`).join("")}</div></div>`:""}
@@ -247,7 +247,7 @@
     <div class="rc-card"><h3>Paperwork</h3><div class="rc-mute">Shown after approval. The recruit reads the agreement, ticks each document and types their name to sign; then you verify. Leave the agreement blank to send it yourself. For tax and bank forms, link out to DocuSign or your payroll provider instead of collecting those details here.</div>
       <div class="rc-g2">${ta("docs.agreement.sales","Sales agreement text",ag.sales)}${ta("docs.agreement.installer","Installer agreement text",ag.installer)}
       ${ta("docs.items.sales","Sales documents, one per line: Name | link",items(it.sales),"W-9 | https://…")}${ta("docs.items.installer","Installer documents, one per line: Name | link",items(it.installer),"W-9 | https://…")}</div></div>
-    <div class="rc-card"><h3>Bosso dealer training email</h3><div class="rc-mute">Sent from the Yuzu address when a manager presses "Email Bosso the request" on an installer. Use {name}, {email}, {phone}, {start} and {notes}.</div>
+    <div class="rc-card"><h3>Bosso dealer training email</h3><div class="rc-mute">Sent from the Yuzu address when a manager presses "Email Bosso the request" on a recruit. Use {name}, {email}, {phone}, {role} and {courses}.</div>
       <div class="rc-g2">${i("bosso.to","Send to (Bosso's training email)",b.to)}${i("bosso.cc","Copy",b.cc)}</div>${i("bosso.subject","Subject",b.subject)}${ta("bosso.body","Message",b.body)}</div>
     <div class="rc-row"><button class="btn primary" type="button" data-rc="cfgSave">Save settings</button></div>`;
   }
@@ -291,8 +291,10 @@
         const x=await db.rpc("rec_set",{p_id:r.id,p_action:val,p_note:note||null});
         if(x.error||!(x.data&&x.data.ok)){say((x.data&&x.data.error)||"That didn't save");break}
         say(val==="approve"?"Approved. Paperwork is open in their portal.":val==="docs_ok"?"Training is open":"Saved");await load();loadAct();break}
-      case "bosso":{if(!r)break;if(!confirm("Email Bosso a dealer training request for "+r.name+"?"))break;
-        t.disabled=true;const x=await fn({kind:"bosso",recruit_id:r.id,start:$("#rcBS").value,notes:$("#rcBN").value});
+      case "bosso":{if(!r)break;const cs=[];if($("#rcBT").checked)cs.push("Technician training course");if($("#rcBSl").checked)cs.push("Sales training course");
+        if(!cs.length){say("Pick at least one course");break}if(!r.email){say("Add their email first");break}
+        if(!confirm("Email Bosso to onboard "+r.name+" for: "+cs.join(" and ")+"?"))break;
+        t.disabled=true;const x=await fn({kind:"bosso",recruit_id:r.id,courses:cs});
         if(!x.ok){say(x.error||"The email didn't send");t.disabled=false;break}say("Request sent to Bosso");await load();loadAct();break}
       case "mail":{if(!r)break;t.disabled=true;const x=await fn({kind:"portal",recruit_id:r.id});say(x.ok?"Portal link emailed":(x.error||"The email didn't send"));t.disabled=false;loadAct();break}
       case "login":{if(!r)break;const em=$("#rcLE").value.trim().toLowerCase();const x=await db.from("rec_recruits").update({login_email:em||null}).eq("id",r.id);say(x.error?"Couldn't save":"Login linked");await load();break}
