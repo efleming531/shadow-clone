@@ -1,16 +1,17 @@
 /* ---------- crm-44.js: Recruiting (Dec 21 2026) ----------
    Team > Recruiting. One page, six views:
-     Pipeline  – sales and installer recruits by stage (Intro, Paperwork, Training, Certified, Active, Out; no 1:1 step since Dec 22), your personal
-                 apply link, a recruit sheet with the stage actions (verify paperwork, Bosso training request with course picks,
+     Pipeline  – sales and installer recruits by stage (Intro, Training, Certified, Active, Out; no 1:1 or paperwork step since Dec 22), your personal
+                 apply link, a recruit sheet with the stage actions (mark certified, Bosso training request with course picks,
                  Skool invite, portal link by text or email), notes.
      Training  – modules, lessons (video / text / link) and quizzes for the rep portal, in three phases: Intro (pre-portal),
                  Core (must finish + pass to get certified) and Advanced (after certification). Owners/admins edit; changes save as you type.
      Progress  – who is in training, % of core lessons done, quizzes passed, last active.
      Guides    – portal guide pages (e.g. how to get into Skool) built from text, image and link blocks. Images go to the "recruiting" bucket.
      Pay       – commission and override rows from installed jobs (rec_comp), plus the rates and uplines for owners/admins.
-     Settings  – apply-page wording and questions, pass mark, paperwork, and the Bosso email.
+     Settings  – apply-page wording and questions, pass mark, and the Bosso email.
    The page updates on its own (realtime + a 20-second check) and has a Refresh button in the header.
-   Also here, for every signed-in user: the "Set your password" screen for logins made from the portal (must_change).
+   Also here, for everyone: the "Set your password" screen for logins made from the portal (must_change), and "Forgot password?"
+   on the sign-in screen (reset link by email).
    Owners/admins see everyone; other team members see only recruits where they are the recruiter or manager.
    Public pages: /join/<code>[/install] (join.html) and /portal/<token> (portal.html). Data: rec_* tables and functions.
    Loaded by crm-41o.js (NAV_PAGES). */
@@ -72,12 +73,12 @@
   const when=iso=>iso?new Date(iso).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
   const daysAgo=iso=>iso?Math.floor((Date.now()-new Date(iso).getTime())/864e5):null;
   const money=n=>n==null?"":"$"+Number(n).toLocaleString("en-US",{maximumFractionDigits:0});
-  const STAGES=[["applied","Intro","Working through the intro lessons"],["approved","Paperwork","Signing and getting verified"],["training","Training","Docs verified"],["certified","Certified","Passed everything"],["active","Active","In the field"],["out","Out","Not a fit or ghosted"]];
-  const SNAME={applied:"Intro",ready:"Intro",approved:"Paperwork",training:"Training",certified:"Certified",active:"Active",notfit:"Not a fit",ghosted:"Ghosted"};
-  const inStage=(r,s)=>s==="out"?(r.stage==="notfit"||r.stage==="ghosted"):s==="applied"?(r.stage==="applied"||r.stage==="ready"):r.stage===s;
+  const STAGES=[["applied","Intro","Working through the intro lessons"],["training","Training","Requesting their Bosso account and training on Skool"],["certified","Certified","Cleared to work"],["active","Active","In the field"],["out","Out","Not a fit or ghosted"]];
+  const SNAME={applied:"Intro",ready:"Intro",approved:"Training",training:"Training",certified:"Certified",active:"Active",notfit:"Not a fit",ghosted:"Ghosted"};
+  const inStage=(r,s)=>s==="out"?(r.stage==="notfit"||r.stage==="ghosted"):s==="applied"?(r.stage==="applied"||r.stage==="ready"):s==="training"?(r.stage==="training"||r.stage==="approved"):r.stage===s;
   const portal=r=>ORIGIN+"/portal/"+r.token;
 
-  let S={tab:"pipe",at:"",trackSet:false,track:"sales",stage:"approved",q:"",rows:[],code:"",loaded:false,err:"",open:null,act:[],mods:[],les:[],qs:[],guides:[],cfg:null,comp:null,pay:null,upl:[],adding:false,busy:false,stalled:false};
+  let S={tab:"pipe",at:"",trackSet:false,track:"sales",stage:"training",q:"",rows:[],code:"",loaded:false,err:"",open:null,act:[],mods:[],les:[],qs:[],guides:[],cfg:null,comp:null,pay:null,upl:[],adding:false,busy:false,stalled:false};
   const cur=()=>S.rows.find(r=>r.id===S.open);
 
   async function load(){
@@ -108,7 +109,7 @@
     const rows=S.rows.filter(r=>r.track===S.track),tot=rows.length,q=S.q.trim().toLowerCase();
     const link=ORIGIN+"/join/"+S.code+(S.track==="installer"?"/install":"");
     const list=rows.filter(r=>inStage(r,S.stage)&&(!q||[r.name,r.phone,r.email,r.town].join(" ").toLowerCase().includes(q)));
-    const reached=i=>rows.filter(r=>{const k=["applied","approved","training","certified","active"].indexOf(r.stage==="ready"?"applied":r.stage);return k>=i}).length;
+    const reached=i=>rows.filter(r=>{const k=["applied","training","certified","active"].indexOf(r.stage==="ready"?"applied":r.stage==="approved"?"training":r.stage);return k>=i}).length;
     return `<div class="rc-card"><div class="rc-row"><h3 class="rc-grow">Your ${S.track==="installer"?"installer":"sales"} apply link</h3>
         <button class="btn sm primary" type="button" data-rc="copy" data-v="${E(link)}">Copy link</button>
         <a class="btn sm ghost" href="/portal/preview?track=${S.track}&stage=training" target="_blank" rel="noopener">View as rep</a></div>
@@ -122,9 +123,8 @@
   }
   function itemHtml(r){
     const d=daysAgo((r.stage_at||{})[r.stage]||r.created_at),tags=[];
-    if(r.stage==="approved")tags.push((r.docs||{}).submitted?'<span class="rc-tag warn">Verify paperwork</span>':'<span class="rc-tag">Waiting on paperwork</span>');
     if(r.stage==="training"&&r.lessons_total)tags.push(`<span class="rc-bar" style="width:70px"><i style="width:${Math.round(r.lessons_done*100/r.lessons_total)}%"></i></span><span class="rc-mute">${r.lessons_done}/${r.lessons_total}</span>`);
-    if(r.track==="installer"&&["approved","training","certified"].includes(r.stage)&&!(r.bosso||{}).requested_at)tags.push('<span class="rc-tag warn">Bosso not requested</span>');
+    if(["approved","training"].includes(r.stage))tags.push((r.bosso||{}).requested_at?'<span class="rc-tag ok">Bosso requested</span>':(r.bosso||{}).queued_at?'<span class="rc-tag warn">Send Bosso request</span>':'<span class="rc-tag">Hasn\'t requested account</span>');
     if(r.stage==="notfit"||r.stage==="ghosted")tags.push(`<span class="rc-tag bad">${SNAME[r.stage]}</span>`);
     return `<button class="rc-item" type="button" data-rc="open" data-v="${E(r.id)}"><b>${E(r.name||"No name")}</b><span class="rc-mute">${E([r.town,r.state].filter(Boolean).join(", "))}</span>${tags.join("")}
       <span class="rc-mute" style="margin-left:auto">${adm()&&r.recruiter_email?E(nameOf(r.recruiter_email))+" · ":""}${d===0?"today":d+"d in stage"}</span></button>`;
@@ -134,9 +134,9 @@
     const ph=String(r.phone||"").replace(/\D/g,"").slice(-10),first=String(r.name||"").split(" ")[0],docs=r.docs||{},bo=r.bosso||{},sk=r.skool||{},ans=r.answers||{};
     const txt=`Hi ${first}, here's your Yuzu Lighting portal: ${portal(r)}`;
     const a=[];
-    if(r.stage==="applied"||r.stage==="ready")a.push(`<button class="btn sm primary" type="button" data-rc="set" data-v="approve">Skip the intro · Open paperwork</button><button class="btn sm ghost" type="button" data-rc="set" data-v="notfit">Not a fit</button><button class="btn sm ghost" type="button" data-rc="set" data-v="ghosted">Ghosted</button>`);
-    if(r.stage==="approved")a.push(`<button class="btn sm primary" type="button" data-rc="set" data-v="docs_ok">Paperwork verified · Open training</button><button class="btn sm ghost" type="button" data-rc="set" data-v="notfit">Not a fit</button>`);
-    if(r.stage==="training")a.push(`<button class="btn sm ghost" type="button" data-rc="set" data-v="ghosted">Ghosted</button>`);
+    if(r.stage==="applied"||r.stage==="ready")a.push(`<button class="btn sm primary" type="button" data-rc="set" data-v="approve">Skip the intro · Open training</button><button class="btn sm ghost" type="button" data-rc="set" data-v="notfit">Not a fit</button><button class="btn sm ghost" type="button" data-rc="set" data-v="ghosted">Ghosted</button>`);
+    if(r.stage==="approved")a.push(`<button class="btn sm primary" type="button" data-rc="set" data-v="approve">Open training</button>`);
+    if(r.stage==="training")a.push(`<button class="btn sm primary" type="button" data-rc="set" data-v="certify">Mark certified</button><button class="btn sm ghost" type="button" data-rc="set" data-v="notfit">Not a fit</button><button class="btn sm ghost" type="button" data-rc="set" data-v="ghosted">Ghosted</button>`);
     if(r.stage==="certified")a.push(`<button class="btn sm primary" type="button" data-rc="set" data-v="active">Mark active in the field</button>`);
     if(r.stage==="notfit"||r.stage==="ghosted")a.push(`<button class="btn sm" type="button" data-rc="set" data-v="reopen">Reopen</button>`);
     const tmOpts=sel=>`<option value="">Nobody</option>`+tm().map(t=>`<option value="${E(String(t.email).toLowerCase())}"${String(t.email).toLowerCase()===String(sel||"").toLowerCase()?" selected":""}>${E(t.name||t.email)}</option>`).join("");
@@ -146,12 +146,11 @@
       <div class="rc-kv"><span>Phone</span><b>${E(fmtPhone(r.phone))||"—"}</b><span>Email</span><b>${E(r.email)||"—"}</b><span>Town</span><b>${E([r.town,r.state].filter(Boolean).join(", "))||"—"}</b><span>Applied</span><b>${day(r.created_at)} · ${E(r.source||"")}</b><span>Last in portal</span><b>${r.last_seen_at?when(r.last_seen_at):"Not yet"}</b>
         ${adm()?`<span>Recruiter</span><select class="rc-sel" data-rc-up="recruiter_email">${tmOpts(r.recruiter_email)}</select><span>Manager</span><select class="rc-sel" data-rc-up="manager_email">${tmOpts(r.manager_email)}</select>`:`<span>Recruiter</span><b>${E(nameOf(r.recruiter_email))||"—"}</b>`}</div>
       <div class="rc-card"><h3>Next step</h3><div class="rc-row">${a.join("")||'<span class="rc-mute">Nothing to do here.</span>'}</div>
-        ${r.stage==="approved"&&!bo.requested_at?`<div class="rc-mute">Verifying also emails Bosso to onboard ${E(first)} for the ${r.track==="installer"?"Technician":"Sales"} training course.</div>`:""}
-        ${r.stage==="approved"?`<div class="rc-mute">${docs.submitted?`Signed as "${E(docs.signed_name)}" on ${when(docs.signed_at)}. Check their documents, then verify.`:"They haven't signed yet. Verifying opens their training either way."}</div>`:""}
-        ${r.stage==="training"||r.stage==="certified"||r.stage==="active"?`<div class="rc-mute">Core lessons ${r.lessons_done}/${r.lessons_total} · quizzes ${r.quizzes_passed}/${r.quizzes_total}</div>`:""}</div>
+        ${r.stage==="training"?`<div class="rc-mute">Mark them certified once they've finished the Bosso course on Skool. That opens their CRM login in the portal.${r.lessons_total?" Finishing every lesson and quiz here certifies them automatically.":""}</div>`:""}
+        ${r.lessons_total&&(r.stage==="training"||r.stage==="certified"||r.stage==="active")?`<div class="rc-mute">Core lessons ${r.lessons_done}/${r.lessons_total} · quizzes ${r.quizzes_passed}/${r.quizzes_total}</div>`:""}</div>
       ${["approved","training","certified","active"].includes(r.stage)?`<div class="rc-card"><h3>Bosso training</h3>
-        ${bo.requested_at?`<div class="rc-mute">Requested ${when(bo.requested_at)} by ${E(nameOf(bo.by))}, sent to ${E(bo.to)}${bo.courses?": "+E(bo.courses):""}.</div>`:`<div class="rc-row"><label class="rc-row"><input type="checkbox" id="rcBT" ${r.track==="installer"?"checked":""}> Technician training course</label><label class="rc-row"><input type="checkbox" id="rcBSl" ${r.track==="sales"?"checked":""}> Sales training course</label></div>
-          <div class="rc-row"><button class="btn sm primary" type="button" data-rc="bosso">Email Bosso the request</button><span class="rc-mute">Sends ${E(first)}'s name and email${r.email?"":" (add their email first)"} from the Yuzu address.</span></div>`}
+        ${bo.requested_at?`<div class="rc-mute">Requested ${when(bo.requested_at)} by ${bo.by==="recruit"?E(first)+" (Request account button)":E(nameOf(bo.by))}, sent to ${E(bo.to)}${bo.courses?": "+E(bo.courses):""}.</div>`:`<div class="rc-row"><label class="rc-row"><input type="checkbox" id="rcBT" ${r.track==="installer"?"checked":""}> Technician training course</label><label class="rc-row"><input type="checkbox" id="rcBSl" ${r.track==="sales"?"checked":""}> Sales training course</label></div>
+          <div class="rc-row"><button class="btn sm primary" type="button" data-rc="bosso">Email Bosso the request</button><span class="rc-mute">${bo.queued_at?E(first)+" pressed Request account "+when(bo.queued_at)+", but today's limit was reached. Send it here.":E(first)+" sends this from the portal with the Request account button. You can also send it here"+(r.email?".":" (add their email first).")}</span></div>`}
         ${r.track==="installer"?`<div class="rc-row">${sk.invited_at?`<span class="rc-tag ok">Skool invite sent ${day(sk.invited_at)}</span>`:`<button class="btn sm" type="button" data-rc="set" data-v="skool">Mark Skool invite sent</button>`}</div>`:""}</div>`:""}
       <div class="rc-card"><h3>Their portal</h3><div class="rc-link">${E(portal(r))}</div><div class="rc-row"><button class="btn sm" type="button" data-rc="copy" data-v="${E(portal(r))}">Copy link</button>${ph?`<a class="btn sm" href="sms:+1${ph}?&body=${encodeURIComponent(txt)}">Text it</a>`:""}${r.email?`<button class="btn sm" type="button" data-rc="mail">Email it</button>`:""}</div></div>
       ${adm()?`<div class="rc-card"><h3>CRM login</h3><div class="rc-row"><input class="rc-in rc-grow" id="rcLE" type="email" placeholder="Their CRM login email" value="${E(r.login_email||"")}"><button class="btn sm" type="button" data-rc="login">Save</button></div><div class="rc-mute">Link their CRM login once you add them on the Team page. That's what ties their installs to ${E(nameOf(r.recruiter_email)||"their recruiter")} for overrides.</div></div>`:""}
@@ -163,7 +162,7 @@
   }
 
   /* ---------- Training ---------- */
-  const PH=[["pre","Intro (pre-portal)","Open the moment someone applies. Finishing it opens their paperwork. With no intro lessons, paperwork opens the moment they apply."],["core","Core training","Opens after paperwork. Every lesson and quiz must be done to get certified."],["advanced","Advanced","Opens after certification. Long-term training."]];
+  const PH=[["pre","Intro (pre-portal)","Open the moment someone applies. Finishing it opens their training. With no intro lessons, training opens the moment they apply."],["core","Core training","Optional. Opens with training, next to the Skool guide. If you add lessons here, finishing all of them certifies the recruit automatically."],["advanced","Advanced","Opens after certification. Long-term training."]];
   function trainHtml(){
     const ed=adm(),f=(t,id,k,v,extra)=>`data-rc-f="${t}:${E(id)}:${k}" ${extra||""}`;
     return PH.map(p=>{
@@ -203,14 +202,14 @@
   /* ---------- Guides ---------- */
   function guidesHtml(){
     if(!adm())return S.guides.map(g=>`<div class="rc-card"><h3>${E(g.title)}</h3>${(g.blocks||[]).map(b=>b.type==="image"?`<img src="${E(b.url)}" alt="" style="max-width:100%;border-radius:10px">`:`<div style="white-space:pre-wrap">${E(b.text)}</div>`).join("")}</div>`).join("")||'<div class="rc-mute">No guides yet.</div>';
-    return `<div class="rc-row"><button class="btn sm primary" type="button" data-rc="gAdd">New guide</button><span class="rc-mute">Guides show in the portal once someone is approved. Build each one from text, images and links.</span></div>`+
+    return `<div class="rc-row"><button class="btn sm primary" type="button" data-rc="gAdd">New guide</button><span class="rc-mute">Guides show in the portal as soon as training opens. Build each one from text, images and links.</span></div>`+
     S.guides.map(g=>`<div class="rc-card"><div class="rc-g3"><label class="rc-f">Title<input class="rc-in" value="${E(g.title)}" data-rc-g="${E(g.id)}:title"></label>
         <label class="rc-f">Who sees it<select class="rc-sel" data-rc-g="${E(g.id)}:track">${[["both","Sales and installers"],["sales","Sales only"],["installer","Installers only"]].map(o=>`<option value="${o[0]}"${g.track===o[0]?" selected":""}>${o[1]}</option>`).join("")}</select></label>
         <label class="rc-row rc-mute" style="align-self:end"><input type="checkbox" ${g.published?"checked":""} data-rc-g="${E(g.id)}:published"> Live in the portal</label></div>
       ${(g.blocks||[]).map((b,i)=>`<div class="rc-blk">${b.type==="image"?`<img src="${E(b.url)}" alt="">`:b.type==="link"?`<div class="rc-g2"><label class="rc-f">Button text<input class="rc-in" value="${E(b.text||"")}" data-rc-b="${E(g.id)}:${i}:text"></label><label class="rc-f">Link<input class="rc-in" value="${E(b.url||"")}" placeholder="https://" data-rc-b="${E(g.id)}:${i}:url"></label></div>`:`<textarea class="rc-ta" data-rc-b="${E(g.id)}:${i}:text" placeholder="Write the step">${E(b.text||"")}</textarea>`}
         <div class="rc-row"><button class="btn sm ghost" type="button" data-rc="bUp" data-v="${E(g.id)}:${i}">Move up</button><button class="btn sm ghost" type="button" data-rc="bDown" data-v="${E(g.id)}:${i}">Move down</button><button class="btn sm danger" type="button" data-rc="bDel" data-v="${E(g.id)}:${i}">Remove</button></div></div>`).join("")}
       <div class="rc-row"><button class="btn sm" type="button" data-rc="bAdd" data-v="${E(g.id)}:text">Add text</button><label class="btn sm" style="cursor:pointer">Add image<input type="file" accept="image/*" hidden data-rc-img="${E(g.id)}"></label><button class="btn sm" type="button" data-rc="bAdd" data-v="${E(g.id)}:link">Add link</button>
-        <a class="btn sm ghost" href="/portal/preview?track=${g.track==="sales"?"sales":"installer"}&stage=approved" target="_blank" rel="noopener">Preview</a><button class="btn sm danger" type="button" data-rc="gDel" data-v="${E(g.id)}" style="margin-left:auto">Delete guide</button></div></div>`).join("");
+        <a class="btn sm ghost" href="/portal/preview?track=${g.track==="sales"?"sales":"installer"}&stage=training" target="_blank" rel="noopener">Preview</a><button class="btn sm danger" type="button" data-rc="gDel" data-v="${E(g.id)}" style="margin-left:auto">Delete guide</button></div></div>`).join("");
   }
 
   /* ---------- Pay ---------- */
@@ -252,10 +251,7 @@
     return `<div class="rc-card"><h3>Apply page</h3><div class="rc-g2">${i("text.sales_headline","Sales headline",t.sales_headline)}${i("text.installer_headline","Installer headline",t.installer_headline)}${i("text.sales_sub","Sales line under it",t.sales_sub)}${i("text.installer_sub","Installer line under it",t.installer_sub)}
         ${ta("questions.sales","Sales questions, one per line",(q.sales||[]).join("\n"))}${ta("questions.installer","Installer questions, one per line",(q.installer||[]).join("\n"))}</div></div>
     <div class="rc-card"><h3>Portal</h3>${ta("text.welcome","Welcome message for a new applicant",t.welcome)}<label class="rc-f" style="max-width:220px">Quiz pass mark (%)<input class="rc-in" type="number" value="${c.pass_pct==null?80:c.pass_pct}" data-rc-s="pass_pct"></label></div>
-    <div class="rc-card"><h3>Paperwork</h3><div class="rc-mute">Shown after approval. The recruit reads the agreement, ticks each document and types their name to sign; then you verify. Leave the agreement blank to send it yourself. For tax and bank forms, link out to DocuSign or your payroll provider instead of collecting those details here.</div>
-      <div class="rc-g2">${ta("docs.agreement.sales","Sales agreement text",ag.sales)}${ta("docs.agreement.installer","Installer agreement text",ag.installer)}
-      ${ta("docs.items.sales","Sales documents, one per line: Name | link",items(it.sales),"W-9 | https://…")}${ta("docs.items.installer","Installer documents, one per line: Name | link",items(it.installer),"W-9 | https://…")}</div></div>
-    <div class="rc-card"><h3>Bosso dealer training email</h3><div class="rc-mute">Sent from the Yuzu address when a manager presses "Email Bosso the request" on a recruit. Use {name}, {email}, {phone}, {role} and {courses}.</div>
+    <div class="rc-card"><h3>Bosso dealer training email</h3><div class="rc-mute">Sent from your Gmail when a recruit presses "Request account" in their portal (or a manager presses "Email Bosso the request"). Use {name}, {email}, {phone}, {role} and {courses}.</div>
       <div class="rc-g2">${i("bosso.to","Send to (Bosso's training email)",b.to)}${i("bosso.cc","Copy",b.cc)}</div>${i("bosso.subject","Subject",b.subject)}${ta("bosso.body","Message",b.body)}</div>
     <div class="rc-card"><h3>CRM logins</h3><div class="rc-mute">Once someone is certified, their portal has a "Get my sign-in details" button. It creates their CRM login with their email and this starting password, and the CRM makes them set their own password the first time they sign in. Sales recruits get the door-to-door rep view; installers get the installer view. Leave it blank to keep adding logins by hand on the Team page.</div>
       <label class="rc-f" style="max-width:320px">Starting password (6+ characters)<input class="rc-in" autocomplete="off" value="${E((c.login||{}).start_password||"")}" data-rc-s="login.start_password"></label></div>
@@ -295,15 +291,14 @@
       case "addSave":{const nm=$("#rcAN").value.trim(),ph=$("#rcAP").value.replace(/\D/g,"").slice(-10),em=$("#rcAE").value.trim().toLowerCase();
         if(nm.length<2||ph.length<10){say("Add a name and a 10-digit phone");break}
         const x=await db.from("rec_recruits").insert({track:S.track,name:nm,phone:ph,email:em||null,recruiter_email:who(),manager_email:who(),source:"Added by hand"});
-        if(x.error){say("Couldn't add them");break}S.adding=false;S.stage="approved";say("Added");await load();break}
+        if(x.error){say("Couldn't add them");break}S.adding=false;S.stage="training";say("Added");await load();
+        {const nr=S.rows.find(k=>k.stage==="applied"&&k.source==="Added by hand"&&String(k.phone||"").replace(/\D/g,"").slice(-10)===ph);if(nr){await db.rpc("rec_set",{p_id:nr.id,p_action:"approve",p_note:null});await load()}}break}
       case "set":{if(!r)break;let note=null;
         if(val==="notfit"){note=prompt("Why isn't it a fit? (optional)");if(note===null)break}
-        if(val==="docs_ok"&&!(r.docs||{}).submitted&&!confirm("They haven't signed in the portal yet. Open their training anyway?"))break;
+        if(val==="certify"&&!confirm("Mark "+r.name+" certified? That opens their CRM login in the portal."))break;
         const x=await db.rpc("rec_set",{p_id:r.id,p_action:val,p_note:note||null});
         if(x.error||!(x.data&&x.data.ok)){say((x.data&&x.data.error)||"That didn't save");break}
-        let msg=val==="approve"?"Paperwork is open in their portal.":val==="docs_ok"?"Training is open":"Saved";
-        // Paperwork verified: ask Bosso to onboard them right away (Technician course for installers, Sales course for sales reps).
-        if(val==="docs_ok"&&!(r.bosso||{}).requested_at){if(r.email){const b=await fn({kind:"bosso",recruit_id:r.id});msg=b.ok?"Training is open and Bosso has been emailed":"Training is open. Bosso email didn't send: "+(b.error||"try the button")}else msg="Training is open. Add their email, then send the Bosso request"}
+        const msg=val==="approve"?"Training is open in their portal":val==="certify"?"Certified":"Saved";
         say(msg);await load();loadAct();break}
       case "bosso":{if(!r)break;const cs=[];if($("#rcBT").checked)cs.push("Technician training course");if($("#rcBSl").checked)cs.push("Sales training course");
         if(!cs.length){say("Pick at least one course");break}if(!r.email){say("Add their email first");break}
@@ -385,10 +380,10 @@
   /* ---------- First sign-in: set your own password ----------
      Logins created from the portal start on the shared starting password and carry must_change. Until the person
      picks their own password this covers the whole CRM. */
-  function mustChange(u){
-    if(!u||!(u.user_metadata||{}).must_change||document.getElementById("rcPw"))return;
+  function mustChange(u,force){
+    if(!u||(!force&&!(u.user_metadata||{}).must_change)||document.getElementById("rcPw"))return;
     document.body.insertAdjacentHTML("beforeend",`<div id="rcPw" style="position:fixed;inset:0;z-index:60;background:var(--night);display:grid;place-items:center;padding:20px"><form style="width:min(400px,100%);display:grid;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px">
-      <h2 style="font-family:var(--display);margin:0;font-size:22px">Set your password</h2><p style="margin:0;color:var(--mute);font-size:14px">You signed in with the starting password. Pick your own to continue. Use at least 8 characters.</p>
+      <h2 style="font-family:var(--display);margin:0;font-size:22px">${force?"Set a new password":"Set your password"}</h2><p style="margin:0;color:var(--mute);font-size:14px">${force?"Pick a new password to finish resetting it.":"You signed in with the starting password. Pick your own to continue."} Use at least 8 characters.</p>
       <input class="rc-in" id="rcPw1" type="password" autocomplete="new-password" placeholder="New password" style="font-size:16px;padding:12px"><input class="rc-in" id="rcPw2" type="password" autocomplete="new-password" placeholder="Type it again" style="font-size:16px;padding:12px">
       <p id="rcPwE" style="margin:0;color:var(--bad);font-size:14px" hidden></p><button class="btn primary" type="submit">Save and continue</button></form></div>`);
     document.querySelector("#rcPw form").addEventListener("submit",async e=>{
@@ -396,10 +391,42 @@
       if(a.length<8)return bad("Use at least 8 characters.");if(a!==b2)return bad("Those don't match.");
       const r=await db.auth.updateUser({password:a,data:{must_change:false}});
       if(r.error)return bad(/different/i.test(r.error.message)?"Pick a password that isn't the starting one.":r.error.message);
+      try{sessionStorage.removeItem("rcPwReset")}catch(_){}
       const o=document.getElementById("rcPw");if(o)o.remove();say("Password saved");
     });
   }
-  try{db.auth.getSession().then(s=>mustChange(s&&s.data&&s.data.session&&s.data.session.user));db.auth.onAuthStateChange((ev,sess)=>{if(sess&&sess.user)mustChange(sess.user)})}catch(e){}
+  const resetting=()=>{try{return sessionStorage.getItem("rcPwReset")==="1"}catch(e){return false}};
+  try{db.auth.getSession().then(s=>mustChange(s&&s.data&&s.data.session&&s.data.session.user,resetting()));db.auth.onAuthStateChange((ev,sess)=>{if(sess&&sess.user)mustChange(sess.user,resetting())})}catch(e){}
+
+  /* ---------- Forgot password ----------
+     A "Forgot password?" link on the sign-in screen asks the recruit-mail function to email a reset link (CRM address + ?reset=<one-time code>).
+     Opening that link signs the person in with the code and shows the "Set a new password" screen. */
+  function forgotLink(){
+    const m=document.getElementById("loginMsg");if(!m||document.getElementById("rcForgot"))return;
+    m.insertAdjacentHTML("afterend",'<button type="button" id="rcForgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font-size:14px;padding:6px;justify-self:center">Forgot password?</button>');
+    document.getElementById("rcForgot").addEventListener("click",async function(){
+      const em=String((document.getElementById("loginEmail")||{}).value||"").trim().toLowerCase();
+      if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){m.textContent="Type your email above first, then press Forgot password.";return}
+      this.disabled=true;m.textContent="Sending…";
+      try{await fetch(C.supabaseUrl+"/functions/v1/recruit-mail",{method:"POST",headers:{"Content-Type":"application/json",apikey:C.supabaseAnonKey},body:JSON.stringify({kind:"forgot",email:em})})}catch(e){}
+      m.textContent="If that email has a login, a reset link is on its way. Check your inbox and spam.";this.disabled=false;
+    });
+  }
+  try{const g=document.getElementById("gate");if(g){new MutationObserver(forgotLink).observe(g,{childList:true,subtree:true});forgotLink()}}catch(e){}
+  (function(){
+    let code="";try{code=new URLSearchParams(location.search).get("reset")||""}catch(e){}
+    if(code.length<20)return;
+    try{history.replaceState(null,"",location.pathname)}catch(e){}
+    let n=0;const t=setInterval(async()=>{
+      if(++n>60){clearInterval(t);return}
+      if(typeof db==="undefined"||!db||!db.auth)return;
+      clearInterval(t);
+      try{sessionStorage.setItem("rcPwReset","1")}catch(e){}
+      const r=await db.auth.verifyOtp({token_hash:code,type:"recovery"});
+      if(r.error){try{sessionStorage.removeItem("rcPwReset")}catch(e){}const m=document.getElementById("loginMsg");if(m)m.textContent="That reset link has expired or was already used. Press Forgot password to get a new one.";else alert("That reset link has expired or was already used.");return}
+      if(r.data&&r.data.user)mustChange(r.data.user,true);
+    },200);
+  })();
 
   const _setView=setView;
   setView=function(v){
