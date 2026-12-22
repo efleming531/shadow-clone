@@ -139,6 +139,7 @@
       <div class="rc-kv"><span>Phone</span><b>${E(fmtPhone(r.phone))||"—"}</b><span>Email</span><b>${E(r.email)||"—"}</b><span>Town</span><b>${E([r.town,r.state].filter(Boolean).join(", "))||"—"}</b><span>Applied</span><b>${day(r.created_at)} · ${E(r.source||"")}</b><span>Last in portal</span><b>${r.last_seen_at?when(r.last_seen_at):"Not yet"}</b>
         ${adm()?`<span>Recruiter</span><select class="rc-sel" data-rc-up="recruiter_email">${tmOpts(r.recruiter_email)}</select><span>Manager</span><select class="rc-sel" data-rc-up="manager_email">${tmOpts(r.manager_email)}</select>`:`<span>Recruiter</span><b>${E(nameOf(r.recruiter_email))||"—"}</b>`}</div>
       <div class="rc-card"><h3>Next step</h3><div class="rc-row">${a.join("")||'<span class="rc-mute">Nothing to do here.</span>'}</div>
+        ${r.stage==="approved"&&!bo.requested_at?`<div class="rc-mute">Verifying also emails Bosso to onboard ${E(first)} for the ${r.track==="installer"?"Technician":"Sales"} training course.</div>`:""}
         ${r.stage==="approved"?`<div class="rc-mute">${docs.submitted?`Signed as "${E(docs.signed_name)}" on ${when(docs.signed_at)}. Check their documents, then verify.`:"They haven't signed yet. Verifying opens their training either way."}</div>`:""}
         ${r.stage==="training"||r.stage==="certified"||r.stage==="active"?`<div class="rc-mute">Core lessons ${r.lessons_done}/${r.lessons_total} · quizzes ${r.quizzes_passed}/${r.quizzes_total}</div>`:""}</div>
       ${["approved","training","certified","active"].includes(r.stage)?`<div class="rc-card"><h3>Bosso training</h3>
@@ -290,7 +291,10 @@
         if(val==="docs_ok"&&!(r.docs||{}).submitted&&!confirm("They haven't signed in the portal yet. Open their training anyway?"))break;
         const x=await db.rpc("rec_set",{p_id:r.id,p_action:val,p_note:note||null});
         if(x.error||!(x.data&&x.data.ok)){say((x.data&&x.data.error)||"That didn't save");break}
-        say(val==="approve"?"Approved. Paperwork is open in their portal.":val==="docs_ok"?"Training is open":"Saved");await load();loadAct();break}
+        let msg=val==="approve"?"Approved. Paperwork is open in their portal.":val==="docs_ok"?"Training is open":"Saved";
+        // Paperwork verified: ask Bosso to onboard them right away (Technician course for installers, Sales course for sales reps).
+        if(val==="docs_ok"&&!(r.bosso||{}).requested_at){if(r.email){const b=await fn({kind:"bosso",recruit_id:r.id});msg=b.ok?"Training is open and Bosso has been emailed":"Training is open. Bosso email didn't send: "+(b.error||"try the button")}else msg="Training is open. Add their email, then send the Bosso request"}
+        say(msg);await load();loadAct();break}
       case "bosso":{if(!r)break;const cs=[];if($("#rcBT").checked)cs.push("Technician training course");if($("#rcBSl").checked)cs.push("Sales training course");
         if(!cs.length){say("Pick at least one course");break}if(!r.email){say("Add their email first");break}
         if(!confirm("Email Bosso to onboard "+r.name+" for: "+cs.join(" and ")+"?"))break;
