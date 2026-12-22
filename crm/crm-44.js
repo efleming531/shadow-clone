@@ -402,7 +402,9 @@
      A "Forgot password?" link on the sign-in screen asks the recruit-mail function to email a reset link (CRM address + ?reset=<one-time code>).
      Opening that link signs the person in with the code and shows the "Set a new password" screen. */
   function forgotLink(){
-    const m=document.getElementById("loginMsg");if(!m||document.getElementById("rcForgot"))return;
+    const m=document.getElementById("loginMsg");if(!m)return;
+    {const x=m.textContent,y=x.replace(/Forgot your password\? Ask your manager to reset it\.?/,"").replace(/,? or ask your manager to reset your password\.?/," or press Forgot password.");if(y!==x)m.textContent=y}
+    if(document.getElementById("rcForgot"))return;
     m.insertAdjacentHTML("afterend",'<button type="button" id="rcForgot" style="background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;font-size:14px;padding:6px;justify-self:center">Forgot password?</button>');
     document.getElementById("rcForgot").addEventListener("click",async function(){
       const em=String((document.getElementById("loginEmail")||{}).value||"").trim().toLowerCase();
