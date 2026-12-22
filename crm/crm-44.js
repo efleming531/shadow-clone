@@ -10,6 +10,7 @@
      Pay       – commission and override rows from installed jobs (rec_comp), plus the rates and uplines for owners/admins.
      Settings  – apply-page wording and questions, pass mark, paperwork, and the Bosso email.
    The page updates on its own (realtime + a 20-second check) and has a Refresh button in the header.
+   Also here, for every signed-in user: the "Set your password" screen for logins made from the portal (must_change).
    Owners/admins see everyone; other team members see only recruits where they are the recruiter or manager.
    Public pages: /join/<code>[/install] (join.html) and /portal/<token> (portal.html). Data: rec_* tables and functions.
    Loaded by crm-41o.js (NAV_PAGES). */
@@ -256,6 +257,8 @@
       ${ta("docs.items.sales","Sales documents, one per line: Name | link",items(it.sales),"W-9 | https://…")}${ta("docs.items.installer","Installer documents, one per line: Name | link",items(it.installer),"W-9 | https://…")}</div></div>
     <div class="rc-card"><h3>Bosso dealer training email</h3><div class="rc-mute">Sent from the Yuzu address when a manager presses "Email Bosso the request" on a recruit. Use {name}, {email}, {phone}, {role} and {courses}.</div>
       <div class="rc-g2">${i("bosso.to","Send to (Bosso's training email)",b.to)}${i("bosso.cc","Copy",b.cc)}</div>${i("bosso.subject","Subject",b.subject)}${ta("bosso.body","Message",b.body)}</div>
+    <div class="rc-card"><h3>CRM logins</h3><div class="rc-mute">Once someone is certified, their portal has a "Get my sign-in details" button. It creates their CRM login with their email and this starting password, and the CRM makes them set their own password the first time they sign in. Sales recruits get the door-to-door rep view; installers get the installer view. Leave it blank to keep adding logins by hand on the Team page.</div>
+      <label class="rc-f" style="max-width:320px">Starting password (6+ characters)<input class="rc-in" autocomplete="off" value="${E((c.login||{}).start_password||"")}" data-rc-s="login.start_password"></label></div>
     <div class="rc-row"><button class="btn primary" type="button" data-rc="cfgSave">Save settings</button></div>`;
   }
 
@@ -378,6 +381,25 @@
     if(liveSub)return;liveSub=true;
     try{db.channel("rec-live").on("postgres_changes",{event:"*",schema:"public",table:"rec_recruits"},()=>{clearTimeout(liveWait);liveWait=setTimeout(quiet,800)}).subscribe()}catch(e){}
   }
+
+  /* ---------- First sign-in: set your own password ----------
+     Logins created from the portal start on the shared starting password and carry must_change. Until the person
+     picks their own password this covers the whole CRM. */
+  function mustChange(u){
+    if(!u||!(u.user_metadata||{}).must_change||document.getElementById("rcPw"))return;
+    document.body.insertAdjacentHTML("beforeend",`<div id="rcPw" style="position:fixed;inset:0;z-index:60;background:var(--night);display:grid;place-items:center;padding:20px"><form style="width:min(400px,100%);display:grid;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px">
+      <h2 style="font-family:var(--display);margin:0;font-size:22px">Set your password</h2><p style="margin:0;color:var(--mute);font-size:14px">You signed in with the starting password. Pick your own to continue. Use at least 8 characters.</p>
+      <input class="rc-in" id="rcPw1" type="password" autocomplete="new-password" placeholder="New password" style="font-size:16px;padding:12px"><input class="rc-in" id="rcPw2" type="password" autocomplete="new-password" placeholder="Type it again" style="font-size:16px;padding:12px">
+      <p id="rcPwE" style="margin:0;color:var(--bad);font-size:14px" hidden></p><button class="btn primary" type="submit">Save and continue</button></form></div>`);
+    document.querySelector("#rcPw form").addEventListener("submit",async e=>{
+      e.preventDefault();const a=$("#rcPw1").value,b2=$("#rcPw2").value,er=$("#rcPwE"),bad=m=>{er.textContent=m;er.hidden=false};
+      if(a.length<8)return bad("Use at least 8 characters.");if(a!==b2)return bad("Those don't match.");
+      const r=await db.auth.updateUser({password:a,data:{must_change:false}});
+      if(r.error)return bad(/different/i.test(r.error.message)?"Pick a password that isn't the starting one.":r.error.message);
+      const o=document.getElementById("rcPw");if(o)o.remove();say("Password saved");
+    });
+  }
+  try{db.auth.getSession().then(s=>mustChange(s&&s.data&&s.data.session&&s.data.session.user));db.auth.onAuthStateChange((ev,sess)=>{if(sess&&sess.user)mustChange(sess.user)})}catch(e){}
 
   const _setView=setView;
   setView=function(v){

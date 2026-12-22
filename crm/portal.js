@@ -78,7 +78,16 @@
       }).join("")+'</section>';
     }).join("");
   }
+  var LG=null;
+  function loginHtml(){
+    var h='<section class="card"><h2>Your CRM login</h2>';
+    if(!LG)h+='<p>You\'re certified, so you get a login to the Yuzu CRM.</p><button class="btn" type="button" data-login="1"'+(busy?" disabled":"")+'>Get my sign-in details</button>';
+    else if(!LG.ok)h+='<p class="err">'+E(LG.error||"That didn\'t work. Try again in a minute.")+'</p><button class="btn ghost" type="button" data-login="1">Try again</button>';
+    else h+='<p><b>Email:</b> '+E(LG.email)+'</p>'+(LG.password?'<p><b>Starting password:</b> '+E(LG.password)+'</p><p class="mute">The first time you sign in you\'ll be asked to set your own password.</p>':'<p class="mute">Use the password you set. If you forgot it, ask your manager to reset it.</p>')+'<a class="btn" href="/">Sign in to the CRM</a>';
+    return h+'</section>';
+  }
   function render(){
+
     if(preview){
       var p=$("#prev");p.hidden=false;
       p.innerHTML='Preview: what a rep sees. Nothing here is saved. <select id="pvT" aria-label="Track"><option value="sales">Sales</option><option value="installer">Installer</option></select><select id="pvS" aria-label="Stage">'+[["applied","Just applied"],["approved","Paperwork"],["training","In training"],["certified","Certified"]].map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>'}).join("")+'</select>';
@@ -95,6 +104,7 @@
     if(st==="approved")h+=docsHtml();
     if(st==="training")h+='<section class="card now"><h2>Finish your training</h2><p>Complete every lesson and pass each quiz to get certified.</p>'+(pc!=null?'<div class="bar"><i style="width:'+pc+'%"></i></div>':"")+'</section>';
     if(st==="certified"||st==="active")h+='<section class="card now"><h2>You\'re cleared to work</h2><p>'+(r.track==="installer"?"Your manager will get you on the install calendar.":"Your manager will get you set up in the CRM and out on the doors.")+' Keep going with the advanced training below.</p></section>';
+    if(st==="certified"||st==="active")h+=loginHtml();
     if(n>=2)h+=modulesHtml("core","Core training","Required to get certified.");
     if(n>=3)h+=modulesHtml("advanced","Advanced training","Keep sharpening after you're certified.");
     h+=guidesHtml();
@@ -105,7 +115,10 @@
   }
   function act(p){if(preview){busy=false;render();return Promise.resolve(null)}busy=true;render();return p().then(function(r){busy=false;return r&&r.data},function(){busy=false;return null})}
   document.addEventListener("click",function(e){
-    var t=e.target.closest("[data-open],[data-done],[data-quiz],[data-sign]");if(!t)return;
+    var t=e.target.closest("[data-open],[data-done],[data-quiz],[data-sign],[data-login]");if(!t)return;
+    if(t.dataset.login){if(preview){alert("Logins are only created for real reps. This is a preview.");return}
+      busy=true;render();
+      fetch(C.supabaseUrl+"/functions/v1/recruit-mail",{method:"POST",headers:{"Content-Type":"application/json",apikey:C.supabaseAnonKey},body:JSON.stringify({kind:"crm_login",token:token})}).then(function(r){return r.json()}).then(function(d){LG=d||{ok:false};busy=false;render()},function(){LG={ok:false};busy=false;render()});return}
     if(t.dataset.open){open[t.dataset.open]=!open[t.dataset.open];render();return}
     if(t.dataset.done){var id=t.dataset.done;if(preview){D.modules.forEach(function(m){m.lessons.forEach(function(l){if(l.id===id)l.done=true})});render();return}
       act(function(){return db.rpc("rec_done",{p_token:token,p_lesson:id})}).then(function(){open[id]=false;load()});return}
