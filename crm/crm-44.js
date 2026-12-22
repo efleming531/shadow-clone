@@ -1,7 +1,7 @@
 /* ---------- crm-44.js: Recruiting (Dec 21 2026) ----------
    Team > Recruiting. One page, six views:
-     Pipeline  – sales and installer recruits by stage (Intro, Needs 1:1, Paperwork, Training, Certified, Active, Out), your personal
-                 apply link, a recruit sheet with the stage actions (approve after the 1:1, verify paperwork, Bosso training request with course picks,
+     Pipeline  – sales and installer recruits by stage (Intro, Paperwork, Training, Certified, Active, Out; no 1:1 step since Dec 22), your personal
+                 apply link, a recruit sheet with the stage actions (verify paperwork, Bosso training request with course picks,
                  Skool invite, portal link by text or email), notes.
      Training  – modules, lessons (video / text / link) and quizzes for the rep portal, in three phases: Intro (pre-portal),
                  Core (must finish + pass to get certified) and Advanced (after certification). Owners/admins edit; changes save as you type.
@@ -9,6 +9,7 @@
      Guides    – portal guide pages (e.g. how to get into Skool) built from text, image and link blocks. Images go to the "recruiting" bucket.
      Pay       – commission and override rows from installed jobs (rec_comp), plus the rates and uplines for owners/admins.
      Settings  – apply-page wording and questions, pass mark, paperwork, and the Bosso email.
+   The page updates on its own (realtime + a 20-second check) and has a Refresh button in the header.
    Owners/admins see everyone; other team members see only recruits where they are the recruiter or manager.
    Public pages: /join/<code>[/install] (join.html) and /portal/<token> (portal.html). Data: rec_* tables and functions.
    Loaded by crm-41o.js (NAV_PAGES). */
@@ -70,17 +71,18 @@
   const when=iso=>iso?new Date(iso).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
   const daysAgo=iso=>iso?Math.floor((Date.now()-new Date(iso).getTime())/864e5):null;
   const money=n=>n==null?"":"$"+Number(n).toLocaleString("en-US",{maximumFractionDigits:0});
-  const STAGES=[["applied","Intro","Working through the pre-portal"],["ready","Needs 1:1","Intro done, waiting on a manager"],["approved","Paperwork","Approved, docs out"],["training","Training","Docs verified"],["certified","Certified","Passed everything"],["active","Active","In the field"],["out","Out","Not a fit or ghosted"]];
-  const SNAME={applied:"Intro",ready:"Needs 1:1",approved:"Paperwork",training:"Training",certified:"Certified",active:"Active",notfit:"Not a fit",ghosted:"Ghosted"};
-  const inStage=(r,s)=>s==="out"?(r.stage==="notfit"||r.stage==="ghosted"):r.stage===s;
+  const STAGES=[["applied","Intro","Working through the intro lessons"],["approved","Paperwork","Signing and getting verified"],["training","Training","Docs verified"],["certified","Certified","Passed everything"],["active","Active","In the field"],["out","Out","Not a fit or ghosted"]];
+  const SNAME={applied:"Intro",ready:"Intro",approved:"Paperwork",training:"Training",certified:"Certified",active:"Active",notfit:"Not a fit",ghosted:"Ghosted"};
+  const inStage=(r,s)=>s==="out"?(r.stage==="notfit"||r.stage==="ghosted"):s==="applied"?(r.stage==="applied"||r.stage==="ready"):r.stage===s;
   const portal=r=>ORIGIN+"/portal/"+r.token;
 
-  let S={tab:"pipe",trackSet:false,track:"sales",stage:"ready",q:"",rows:[],code:"",loaded:false,err:"",open:null,act:[],mods:[],les:[],qs:[],guides:[],cfg:null,comp:null,pay:null,upl:[],adding:false,busy:false,stalled:false};
+  let S={tab:"pipe",at:"",trackSet:false,track:"sales",stage:"approved",q:"",rows:[],code:"",loaded:false,err:"",open:null,act:[],mods:[],les:[],qs:[],guides:[],cfg:null,comp:null,pay:null,upl:[],adding:false,busy:false,stalled:false};
   const cur=()=>S.rows.find(r=>r.id===S.open);
 
   async function load(){
     const [b,c]=await Promise.all([db.rpc("rec_board"),S.code?Promise.resolve({data:S.code}):db.rpc("rec_my_link")]);
     S.rows=b.data||[];S.code=c.data||"";S.err=[b,c].map(x=>x.error&&x.error.message).filter(Boolean).join(" · ");S.loaded=true;
+    S.at=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
     if(S.open&&!cur())S.open=null;
     paint();
   }
@@ -105,16 +107,16 @@
     const rows=S.rows.filter(r=>r.track===S.track),tot=rows.length,q=S.q.trim().toLowerCase();
     const link=ORIGIN+"/join/"+S.code+(S.track==="installer"?"/install":"");
     const list=rows.filter(r=>inStage(r,S.stage)&&(!q||[r.name,r.phone,r.email,r.town].join(" ").toLowerCase().includes(q)));
-    const reached=i=>rows.filter(r=>{const k=["applied","ready","approved","training","certified","active"].indexOf(r.stage);return k>=i}).length;
+    const reached=i=>rows.filter(r=>{const k=["applied","approved","training","certified","active"].indexOf(r.stage==="ready"?"applied":r.stage);return k>=i}).length;
     return `<div class="rc-card"><div class="rc-row"><h3 class="rc-grow">Your ${S.track==="installer"?"installer":"sales"} apply link</h3>
         <button class="btn sm primary" type="button" data-rc="copy" data-v="${E(link)}">Copy link</button>
         <a class="btn sm ghost" href="/portal/preview?track=${S.track}&stage=training" target="_blank" rel="noopener">View as rep</a></div>
       <div class="rc-link">${E(link)}</div><div class="rc-mute">Anyone who applies through this link is credited to you. Send it by text, put it in a bio, or turn it into a QR code.</div></div>
-    <div class="rc-funnel">${STAGES.map((s,i)=>{const n=rows.filter(r=>inStage(r,s[0])).length,cv=i>0&&i<6&&tot?Math.round(reached(i)*100/tot)+"% got here":i===0?tot+" applied in all":"";
+    <div class="rc-funnel">${STAGES.map((s,i)=>{const n=rows.filter(r=>inStage(r,s[0])).length,cv=i>0&&i<5&&tot?Math.round(reached(i)*100/tot)+"% got here":i===0?tot+" applied in all":"";
       return `<button class="rc-st" type="button" data-rc="stage" data-v="${s[0]}" aria-pressed="${S.stage===s[0]}" title="${E(s[2])}"><span>${s[1]}</span><b>${n}</b><small>${cv}</small></button>`}).join("")}</div>
     <div class="rc-row"><input class="search rc-grow" id="rcQ" placeholder="Search name, phone, email or town" value="${E(S.q)}"><button class="btn sm" type="button" data-rc="add">Add someone</button></div>
     ${S.adding?`<div class="rc-card"><h3>Add a recruit</h3><div class="rc-g3"><label class="rc-f">Name<input class="rc-in" id="rcAN"></label><label class="rc-f">Phone<input class="rc-in" id="rcAP" inputmode="tel"></label><label class="rc-f">Email<input class="rc-in" id="rcAE" type="email"></label></div>
-      <div class="rc-row"><button class="btn sm primary" type="button" data-rc="addSave">Add to ${S.track==="installer"?"installers":"sales"}</button><button class="btn sm ghost" type="button" data-rc="add">Cancel</button><span class="rc-mute">They start in Intro with you as recruiter. Text them their portal link from their sheet.</span></div></div>`:""}
+      <div class="rc-row"><button class="btn sm primary" type="button" data-rc="addSave">Add to ${S.track==="installer"?"installers":"sales"}</button><button class="btn sm ghost" type="button" data-rc="add">Cancel</button><span class="rc-mute">They're added with you as recruiter. Text them their portal link from their sheet.</span></div></div>`:""}
     <div class="rc-list">${list.length?list.slice(0,200).map(itemHtml).join("")+(list.length>200?`<div class="rc-mute">Showing the newest 200 of ${list.length}. Search to narrow it down.</div>`:""):`<div class="empty"><h3>Nobody here</h3><p>${tot?"No recruits in this stage.":"Share your apply link to get your first applicants."}</p></div>`}</div>`;
   }
   function itemHtml(r){
@@ -131,7 +133,7 @@
     const ph=String(r.phone||"").replace(/\D/g,"").slice(-10),first=String(r.name||"").split(" ")[0],docs=r.docs||{},bo=r.bosso||{},sk=r.skool||{},ans=r.answers||{};
     const txt=`Hi ${first}, here's your Yuzu Lighting portal: ${portal(r)}`;
     const a=[];
-    if(r.stage==="applied"||r.stage==="ready")a.push(`<button class="btn sm primary" type="button" data-rc="set" data-v="approve">1:1 done · Approve</button><button class="btn sm ghost" type="button" data-rc="set" data-v="notfit">Not a fit</button><button class="btn sm ghost" type="button" data-rc="set" data-v="ghosted">Ghosted</button>`);
+    if(r.stage==="applied"||r.stage==="ready")a.push(`<button class="btn sm primary" type="button" data-rc="set" data-v="approve">Skip the intro · Open paperwork</button><button class="btn sm ghost" type="button" data-rc="set" data-v="notfit">Not a fit</button><button class="btn sm ghost" type="button" data-rc="set" data-v="ghosted">Ghosted</button>`);
     if(r.stage==="approved")a.push(`<button class="btn sm primary" type="button" data-rc="set" data-v="docs_ok">Paperwork verified · Open training</button><button class="btn sm ghost" type="button" data-rc="set" data-v="notfit">Not a fit</button>`);
     if(r.stage==="training")a.push(`<button class="btn sm ghost" type="button" data-rc="set" data-v="ghosted">Ghosted</button>`);
     if(r.stage==="certified")a.push(`<button class="btn sm primary" type="button" data-rc="set" data-v="active">Mark active in the field</button>`);
@@ -160,7 +162,7 @@
   }
 
   /* ---------- Training ---------- */
-  const PH=[["pre","Intro (pre-portal)","Open the moment someone applies. Finishing it moves them to Needs 1:1."],["core","Core training","Opens after paperwork. Every lesson and quiz must be done to get certified."],["advanced","Advanced","Opens after certification. Long-term training."]];
+  const PH=[["pre","Intro (pre-portal)","Open the moment someone applies. Finishing it opens their paperwork. With no intro lessons, paperwork opens the moment they apply."],["core","Core training","Opens after paperwork. Every lesson and quiz must be done to get certified."],["advanced","Advanced","Opens after certification. Long-term training."]];
   function trainHtml(){
     const ed=adm(),f=(t,id,k,v,extra)=>`data-rc-f="${t}:${E(id)}:${k}" ${extra||""}`;
     return PH.map(p=>{
@@ -262,7 +264,7 @@
     const keepQ=document.activeElement&&document.activeElement.id==="rcQ",pos=keepQ?document.activeElement.selectionStart:0;
     const tabs=[["pipe","Pipeline"],["train","Training"],["progress","Progress"],["guides","Guides"],["pay","Pay"]].concat(adm()?[["settings","Settings"]]:[]);
     const cnt=t=>S.rows.filter(r=>r.track===t&&r.stage!=="notfit"&&r.stage!=="ghosted").length;
-    v.innerHTML=`<div class="rc-hd"><h2>Recruiting</h2><div class="pills" style="margin-left:auto">${[["sales","Sales"],["installer","Installers"]].map(t=>`<button class="pill" type="button" data-rc="track" data-v="${t[0]}" aria-pressed="${S.track===t[0]}">${t[1]} <span class="n">${cnt(t[0])}</span></button>`).join("")}</div></div>
+    v.innerHTML=`<div class="rc-hd"><h2>Recruiting</h2><button class="btn sm" type="button" data-rc="refresh">Refresh</button><span class="rc-mute">${S.at?"Updated "+S.at:""}</span><div class="pills" style="margin-left:auto">${[["sales","Sales"],["installer","Installers"]].map(t=>`<button class="pill" type="button" data-rc="track" data-v="${t[0]}" aria-pressed="${S.track===t[0]}">${t[1]} <span class="n">${cnt(t[0])}</span></button>`).join("")}</div></div>
       <div class="pills">${tabs.map(t=>`<button class="pill" type="button" data-rc="tab" data-v="${t[0]}" aria-pressed="${S.tab===t[0]}">${t[1]}</button>`).join("")}</div>
       ${S.err?`<div class="banner">${E(S.err)}</div>`:""}
       ${!S.loaded?'<div class="rc-mute">Loading recruits…</div>':S.tab==="pipe"?pipeHtml():S.tab==="train"?trainHtml():S.tab==="progress"?progHtml():S.tab==="guides"?guidesHtml():S.tab==="pay"?payHtml():setHtml()}
@@ -279,6 +281,7 @@
     const t=e.target.closest("[data-rc]");if(!t||!v.contains(t))return;
     const a=t.dataset.rc,val=t.dataset.v,r=cur();
     switch(a){
+      case "refresh":t.disabled=true;await load();go(S.tab);say("Up to date");break;
       case "tab":go(val);break;
       case "track":S.track=val;paint();break;
       case "stage":S.stage=val;paint();break;
@@ -289,13 +292,13 @@
       case "addSave":{const nm=$("#rcAN").value.trim(),ph=$("#rcAP").value.replace(/\D/g,"").slice(-10),em=$("#rcAE").value.trim().toLowerCase();
         if(nm.length<2||ph.length<10){say("Add a name and a 10-digit phone");break}
         const x=await db.from("rec_recruits").insert({track:S.track,name:nm,phone:ph,email:em||null,recruiter_email:who(),manager_email:who(),source:"Added by hand"});
-        if(x.error){say("Couldn't add them");break}S.adding=false;S.stage="applied";say("Added");await load();break}
+        if(x.error){say("Couldn't add them");break}S.adding=false;S.stage="approved";say("Added");await load();break}
       case "set":{if(!r)break;let note=null;
         if(val==="notfit"){note=prompt("Why isn't it a fit? (optional)");if(note===null)break}
         if(val==="docs_ok"&&!(r.docs||{}).submitted&&!confirm("They haven't signed in the portal yet. Open their training anyway?"))break;
         const x=await db.rpc("rec_set",{p_id:r.id,p_action:val,p_note:note||null});
         if(x.error||!(x.data&&x.data.ok)){say((x.data&&x.data.error)||"That didn't save");break}
-        let msg=val==="approve"?"Approved. Paperwork is open in their portal.":val==="docs_ok"?"Training is open":"Saved";
+        let msg=val==="approve"?"Paperwork is open in their portal.":val==="docs_ok"?"Training is open":"Saved";
         // Paperwork verified: ask Bosso to onboard them right away (Technician course for installers, Sales course for sales reps).
         if(val==="docs_ok"&&!(r.bosso||{}).requested_at){if(r.email){const b=await fn({kind:"bosso",recruit_id:r.id});msg=b.ok?"Training is open and Bosso has been emailed":"Training is open. Bosso email didn't send: "+(b.error||"try the button")}else msg="Training is open. Add their email, then send the Bosso request"}
         say(msg);await load();loadAct();break}
@@ -358,6 +361,24 @@
   document.addEventListener("input",e=>{if(e.target.id==="rcQ"){S.q=e.target.value;paint()}});
   document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.open&&view==="recruit"){S.open=null;paint()}});
 
+  /* ---------- Live updates ----------
+     New applicants and stage changes show up on their own: a realtime listener on rec_recruits plus a check every 20 seconds
+     while the page is open. Neither redraws the page while someone is typing in a field; the Refresh button always does. */
+  let liveT=null,liveSub=false,liveWait=null;
+  const typing=()=>{const el=document.activeElement;return !!(el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&V()&&V().contains(el))};
+  async function quiet(){
+    if(view!=="recruit"||document.hidden||typing()||S.adding)return;
+    if(S.tab!=="pipe"&&S.tab!=="progress")return;
+    const before=JSON.stringify(S.rows);const b=await db.rpc("rec_board");if(b.error||typing())return;
+    S.at=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+    if(JSON.stringify(b.data||[])!==before){S.rows=b.data||[];if(S.open&&!cur())S.open=null;paint();if(S.open)loadAct()}
+  }
+  function live(){
+    clearInterval(liveT);liveT=setInterval(quiet,20000);
+    if(liveSub)return;liveSub=true;
+    try{db.channel("rec-live").on("postgres_changes",{event:"*",schema:"public",table:"rec_recruits"},()=>{clearTimeout(liveWait);liveWait=setTimeout(quiet,800)}).subscribe()}catch(e){}
+  }
+
   const _setView=setView;
   setView=function(v){
     _setView(v);
@@ -367,8 +388,8 @@
       document.querySelectorAll("main > section").forEach(x=>{if(x.id!=="v-recruit")x.hidden=true});
       const k=$("#kpis");if(k)k.hidden=true;const nb=$("#newBtn");if(nb)nb.hidden=true;
       if(!adm()&&S.tab==="settings")S.tab="pipe";
-      paint();load();go(S.tab);
-    } else {const nb=$("#newBtn");if(nb&&nb.hidden&&!document.body.classList.contains("installer-only"))nb.hidden=false}
+      paint();load();go(S.tab);live();
+    } else {clearInterval(liveT);const nb=$("#newBtn");if(nb&&nb.hidden&&!document.body.classList.contains("installer-only"))nb.hidden=false}
   };
   const _renderAll=renderAll;
   renderAll=function(){if(view==="recruit"){const k=$("#kpis");if(k)k.hidden=true;return}_renderAll()};

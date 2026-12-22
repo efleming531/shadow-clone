@@ -5,8 +5,8 @@
   var $=function(s){return document.querySelector(s)},app=$("#app"),D=null,open={},quiz={},qres={},busy=false,msg="";
   var E=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
   var safe=function(u){u=String(u||"").trim();return /^https:\/\//i.test(u)?u:""};
-  var STEPS=[["applied","Intro"],["ready","1:1"],["approved","Paperwork"],["training","Training"],["certified","Certified"]];
-  var ORDER={applied:0,ready:1,approved:2,training:3,certified:4,active:4};
+  var STEPS=[["applied","Apply"],["approved","Paperwork"],["training","Training"],["certified","Certified"]];
+  var ORDER={applied:0,ready:0,approved:1,training:2,certified:3,active:3};
   function embed(u){
     u=safe(u);if(!u)return "";var m;
     if((m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/)))return '<div class="vid"><iframe src="https://www.youtube-nocookie.com/embed/'+E(m[1])+'?rel=0" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Lesson video"></iframe></div>';
@@ -81,25 +81,25 @@
   function render(){
     if(preview){
       var p=$("#prev");p.hidden=false;
-      p.innerHTML='Preview: what a rep sees. Nothing here is saved. <select id="pvT" aria-label="Track"><option value="sales">Sales</option><option value="installer">Installer</option></select><select id="pvS" aria-label="Stage">'+[["applied","Just applied"],["ready","Waiting on 1:1"],["approved","Paperwork"],["training","In training"],["certified","Certified"]].map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>'}).join("")+'</select>';
+      p.innerHTML='Preview: what a rep sees. Nothing here is saved. <select id="pvT" aria-label="Track"><option value="sales">Sales</option><option value="installer">Installer</option></select><select id="pvS" aria-label="Stage">'+[["applied","Just applied"],["approved","Paperwork"],["training","In training"],["certified","Certified"]].map(function(x){return '<option value="'+x[0]+'">'+x[1]+'</option>'}).join("")+'</select>';
       $("#pvT").value=pv.track;$("#pvS").value=pv.stage;
     }
     if(!D){app.innerHTML='<h1>'+(preview?"Sign in to the CRM first":"This link isn't working")+'</h1><p class="mute">'+(preview?"The preview only opens for signed-in team members.":"Check that you opened the full link from your text or email, or ask your manager to resend it.")+'</p>'+(msg?'<p class="mute">'+E(msg)+'</p>':"");return}
     var r=D.recruit,st=r.stage,n=ORDER[st],t=D.text||{},mg=D.manager,pc=pct(),h="";
-    $("#pct").textContent=pc!=null&&n>=3?pc+"% trained":"";
+    $("#pct").textContent=pc!=null&&n>=2?pc+"% trained":"";
     if(st==="notfit"||st==="ghosted"){app.innerHTML='<h1>Thanks for applying, '+E(r.first)+'</h1><p class="mute">Your application isn\'t active right now. If that\'s a mistake, reach out to the person who invited you.</p>';return}
     h+='<h1>'+(st==="certified"||st==="active"?"You're certified, "+E(r.first):"Welcome, "+E(r.first))+'</h1>';
     h+='<div class="steps" aria-label="Your progress">'+STEPS.map(function(s,i){return '<div class="'+(i<n?"on":i===n?"on now":"")+'"><i></i>'+s[1]+'</div>'}).join("")+'</div>';
-    if(st==="applied")h+='<section class="card now"><h2>Start here</h2><p>'+E(t.welcome||"Work through the intro below.")+'</p></section>';
-    if(st==="ready")h+='<section class="card now"><h2>Next: your 1:1</h2><p>You\'ve finished the intro. '+(mg?E(mg.name)+" will reach out to set up a quick 1:1.":"Your manager will reach out to set up a quick 1:1.")+' Once you\'re approved, your paperwork and full training open up here.</p></section>';
+    if(st==="applied")h+='<section class="card now"><h2>Start here</h2><p>'+E(t.welcome||"Work through the intro below.")+' Finish the intro and your paperwork opens.</p></section>';
+    if(st==="ready")h+='<section class="card now"><h2>Next: your paperwork</h2><p>You\'ve finished the intro. Refresh this page to open your paperwork.</p></section>';
     if(st==="approved")h+=docsHtml();
     if(st==="training")h+='<section class="card now"><h2>Finish your training</h2><p>Complete every lesson and pass each quiz to get certified.</p>'+(pc!=null?'<div class="bar"><i style="width:'+pc+'%"></i></div>':"")+'</section>';
     if(st==="certified"||st==="active")h+='<section class="card now"><h2>You\'re cleared to work</h2><p>'+(r.track==="installer"?"Your manager will get you on the install calendar.":"Your manager will get you set up in the CRM and out on the doors.")+' Keep going with the advanced training below.</p></section>';
-    if(n>=3)h+=modulesHtml("core","Core training","Required to get certified.");
-    if(n>=4)h+=modulesHtml("advanced","Advanced training","Keep sharpening after you're certified.");
+    if(n>=2)h+=modulesHtml("core","Core training","Required to get certified.");
+    if(n>=3)h+=modulesHtml("advanced","Advanced training","Keep sharpening after you're certified.");
     h+=guidesHtml();
     h+=modulesHtml("pre",n>0?"Intro (review any time)":"Intro","");
-    if(n>=3&&!(D.modules||[]).some(function(m){return m.phase==="core"}))h+='<section class="card"><p class="mute">Your training lessons are being loaded. Check back shortly.</p></section>';
+    if(n>=2&&!(D.modules||[]).some(function(m){return m.phase==="core"}))h+='<section class="card"><p class="mute">Your training lessons are being loaded. Check back shortly.</p></section>';
     if(mg)h+='<section class="card"><h3>Your manager</h3><div class="row"><span class="grow">'+E(mg.name)+'</span>'+(mg.phone?'<a class="btn ghost" href="sms:'+E(String(mg.phone).replace(/[^\d+]/g,""))+'">Text</a>':"")+'</div></section>';
     app.innerHTML=h;
   }
