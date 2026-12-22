@@ -15,7 +15,11 @@
 (function(){
   if(typeof setView!=="function"||typeof renderAll!=="function"||window.__rec)return;window.__rec=1;
   TAB_NAMES.recruit="Recruiting";
-  function fixTabs(){["owner","admin","sales","ops"].forEach(r=>{const a=ROLE_TABS[r];if(!a||a.includes("recruit"))return;const i=a.indexOf("hiring");a.splice(i>=0?i+1:a.length,0,"recruit")})}
+  function fixTabs(){["owner","admin","sales"].forEach(r=>{const a=ROLE_TABS[r];if(!a||a.includes("recruit"))return;const i=a.indexOf("hiring");a.splice(i>=0?i+1:a.length,0,"recruit")})}
+  // Ops manager: crm-36 trims the ops menu to its own list on every redraw, which would drop Recruiting.
+  // So the ops list is read through a getter that always hands back a copy with Recruiting right after Hiring.
+  (function(){const d=Object.getOwnPropertyDescriptor(ROLE_TABS,"ops");if(!ROLE_TABS.ops||(d&&d.get))return;let o=ROLE_TABS.ops;
+    Object.defineProperty(ROLE_TABS,"ops",{configurable:true,enumerable:true,get(){const c=o.filter(k=>k!=="recruit"),i=c.indexOf("hiring");c.splice(i>=0?i+1:c.length,0,"recruit");return c},set(v){o=v}})})();
   fixTabs();setTimeout(fixTabs,1200);
   if(typeof renderTabs==="function"){const _rt=renderTabs;renderTabs=function(){fixTabs();return _rt.apply(this,arguments)}}
   document.querySelector("main").insertAdjacentHTML("beforeend",'<section id="v-recruit" hidden></section>');
@@ -71,7 +75,7 @@
   const inStage=(r,s)=>s==="out"?(r.stage==="notfit"||r.stage==="ghosted"):r.stage===s;
   const portal=r=>ORIGIN+"/portal/"+r.token;
 
-  let S={tab:"pipe",track:"sales",stage:"ready",q:"",rows:[],code:"",loaded:false,err:"",open:null,act:[],mods:[],les:[],qs:[],guides:[],cfg:null,comp:null,pay:null,upl:[],adding:false,busy:false,stalled:false};
+  let S={tab:"pipe",trackSet:false,track:"sales",stage:"ready",q:"",rows:[],code:"",loaded:false,err:"",open:null,act:[],mods:[],les:[],qs:[],guides:[],cfg:null,comp:null,pay:null,upl:[],adding:false,busy:false,stalled:false};
   const cur=()=>S.rows.find(r=>r.id===S.open);
 
   async function load(){
@@ -359,6 +363,7 @@
     _setView(v);
     const s=V();if(s)s.hidden=view!=="recruit";
     if(view==="recruit"){
+      if(!S.trackSet){S.trackSet=true;try{if(myRole==="ops")S.track="installer"}catch(e){}}
       document.querySelectorAll("main > section").forEach(x=>{if(x.id!=="v-recruit")x.hidden=true});
       const k=$("#kpis");if(k)k.hidden=true;const nb=$("#newBtn");if(nb)nb.hidden=true;
       if(!adm()&&S.tab==="settings")S.tab="pipe";
