@@ -146,7 +146,7 @@
       <div class="rc-kv"><span>Phone</span><b>${E(fmtPhone(r.phone))||"—"}</b><span>Email</span><b>${E(r.email)||"—"}</b><span>Town</span><b>${E([r.town,r.state].filter(Boolean).join(", "))||"—"}</b><span>Applied</span><b>${day(r.created_at)} · ${E(r.source||"")}</b><span>Last in portal</span><b>${r.last_seen_at?when(r.last_seen_at):"Not yet"}</b>
         ${adm()?`<span>Recruiter</span><select class="rc-sel" data-rc-up="recruiter_email">${tmOpts(r.recruiter_email)}</select><span>Manager</span><select class="rc-sel" data-rc-up="manager_email">${tmOpts(r.manager_email)}</select>`:`<span>Recruiter</span><b>${E(nameOf(r.recruiter_email))||"—"}</b>`}</div>
       <div class="rc-card"><h3>Next step</h3><div class="rc-row">${a.join("")||'<span class="rc-mute">Nothing to do here.</span>'}</div>
-        ${r.stage==="training"?`<div class="rc-mute">Mark them certified once they've finished the Bosso course on Skool. That opens their CRM login in the portal.${r.lessons_total?" Finishing every lesson and quiz here certifies them automatically.":""}</div>`:""}
+        ${r.stage==="training"?`<div class="rc-mute">Mark them certified once they've finished the Bosso course on Skool.${r.lessons_total?" Finishing every lesson and quiz here certifies them automatically.":""}</div>`:""}
         ${r.lessons_total&&(r.stage==="training"||r.stage==="certified"||r.stage==="active")?`<div class="rc-mute">Core lessons ${r.lessons_done}/${r.lessons_total} · quizzes ${r.quizzes_passed}/${r.quizzes_total}</div>`:""}</div>
       ${["approved","training","certified","active"].includes(r.stage)?`<div class="rc-card"><h3>Bosso training</h3>
         ${bo.requested_at?`<div class="rc-mute">Requested ${when(bo.requested_at)} by ${bo.by==="recruit"?E(first)+" (Request account button)":E(nameOf(bo.by))}, sent to ${E(bo.to)}${bo.courses?": "+E(bo.courses):""}.</div>`:`<div class="rc-row"><label class="rc-row"><input type="checkbox" id="rcBT" ${r.track==="installer"?"checked":""}> Technician training course</label><label class="rc-row"><input type="checkbox" id="rcBSl" ${r.track==="sales"?"checked":""}> Sales training course</label></div>
@@ -253,7 +253,7 @@
     <div class="rc-card"><h3>Portal</h3>${ta("text.welcome","Welcome message for a new applicant",t.welcome)}<label class="rc-f" style="max-width:220px">Quiz pass mark (%)<input class="rc-in" type="number" value="${c.pass_pct==null?80:c.pass_pct}" data-rc-s="pass_pct"></label></div>
     <div class="rc-card"><h3>Bosso dealer training email</h3><div class="rc-mute">Sent from your Gmail when a recruit presses "Request account" in their portal (or a manager presses "Email Bosso the request"). Use {name}, {email}, {phone}, {role} and {courses}.</div>
       <div class="rc-g2">${i("bosso.to","Send to (Bosso's training email)",b.to)}${i("bosso.cc","Copy",b.cc)}</div>${i("bosso.subject","Subject",b.subject)}${ta("bosso.body","Message",b.body)}</div>
-    <div class="rc-card"><h3>CRM logins</h3><div class="rc-mute">Once someone is certified, their portal has a "Get my sign-in details" button. It creates their CRM login with their email and this starting password, and the CRM makes them set their own password the first time they sign in. Sales recruits get the door-to-door rep view; installers get the installer view. Leave it blank to keep adding logins by hand on the Team page.</div>
+    <div class="rc-card"><h3>CRM logins</h3><div class="rc-mute">As soon as someone applies, their portal has a "Get my sign-in details" button. It creates their CRM login with their email and this starting password, and the CRM makes them set their own password the first time they sign in. Sales recruits get the door-to-door rep view and installers get the installer view. Anyone who fills out the apply form can get a login, so mark people Not a fit and remove them on the Team page if they shouldn't have one.</div>
       <label class="rc-f" style="max-width:320px">Starting password (6+ characters)<input class="rc-in" autocomplete="off" value="${E((c.login||{}).start_password||"")}" data-rc-s="login.start_password"></label></div>
     <div class="rc-row"><button class="btn primary" type="button" data-rc="cfgSave">Save settings</button></div>`;
   }
@@ -295,7 +295,7 @@
         {const nr=S.rows.find(k=>k.stage==="applied"&&k.source==="Added by hand"&&String(k.phone||"").replace(/\D/g,"").slice(-10)===ph);if(nr){await db.rpc("rec_set",{p_id:nr.id,p_action:"approve",p_note:null});await load()}}break}
       case "set":{if(!r)break;let note=null;
         if(val==="notfit"){note=prompt("Why isn't it a fit? (optional)");if(note===null)break}
-        if(val==="certify"&&!confirm("Mark "+r.name+" certified? That opens their CRM login in the portal."))break;
+        if(val==="certify"&&!confirm("Mark "+r.name+" certified?"))break;
         const x=await db.rpc("rec_set",{p_id:r.id,p_action:val,p_note:note||null});
         if(x.error||!(x.data&&x.data.ok)){say((x.data&&x.data.error)||"That didn't save");break}
         const msg=val==="approve"?"Training is open in their portal":val==="certify"?"Certified":"Saved";

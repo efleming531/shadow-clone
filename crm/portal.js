@@ -73,7 +73,7 @@
   var LG=null;
   function loginHtml(){
     var h='<section class="card"><h2>Your CRM login</h2>';
-    if(!LG)h+='<p>You\'re certified, so you get a login to the Yuzu CRM.</p><button class="btn" type="button" data-login="1"'+(busy?" disabled":"")+'>Get my sign-in details</button>';
+    if(!LG)h+='<p>You get a login to the Yuzu CRM. Press the button to see your sign-in details.</p><button class="btn" type="button" data-login="1"'+(busy?" disabled":"")+'>Get my sign-in details</button>';
     else if(!LG.ok)h+='<p class="err">'+E(LG.error||"That didn\'t work. Try again in a minute.")+'</p><button class="btn ghost" type="button" data-login="1">Try again</button>';
     else h+='<p><b>Email:</b> '+E(LG.email)+'</p>'+(LG.password?'<p><b>Starting password:</b> '+E(LG.password)+'</p><p class="mute">The first time you sign in you\'ll be asked to set your own password.</p>':'<p class="mute">Use the password you set. If you forgot it, press Forgot password on the sign-in page.</p>')+'<a class="btn" href="/">Sign in to the CRM</a>';
     return h+'</section>';
@@ -93,9 +93,9 @@
     h+='<div class="steps" aria-label="Your progress">'+STEPS.map(function(s,i){return '<div class="'+(i<n?"on":i===n?"on now":"")+'"><i></i>'+s[1]+'</div>'}).join("")+'</div>';
     if(st==="applied")h+='<section class="card now"><h2>Start here</h2><p>'+E(t.welcome||"Work through the intro below.")+' </p></section>';
     if(n===1)h+=requestHtml();
+    h+=loginHtml();
     if(n===1&&pc!=null)h+='<section class="card"><h2>Finish your training</h2><p>Complete every lesson and pass each quiz below.</p><div class="bar"><i style="width:'+pc+'%"></i></div></section>';
     if(st==="certified"||st==="active")h+='<section class="card now"><h2>You\'re cleared to work</h2><p>'+(r.track==="installer"?"Your manager will get you on the install calendar.":"Your manager will get you set up in the CRM and out on the doors.")+' Keep going with the advanced training below.</p></section>';
-    if(st==="certified"||st==="active")h+=loginHtml();
     if(n>=1)h+=guidesHtml();
     if(n>=1)h+=modulesHtml("core","Core training","Required to get certified.");
     if(n>=2)h+=modulesHtml("advanced","Advanced training","Keep sharpening after you're certified.");
