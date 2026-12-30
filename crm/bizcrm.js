@@ -1,5 +1,5 @@
 /* ---------- bizcrm.js: the Twister CRM for client businesses (Dec 30 2026) ----------
-   Page: crm.html. Pipeline, Schedule and Customers from one table (biz_leads), fenced per business by the database.
+   Page: crm.html. Pipeline, Schedule, Customers, Knowledge graph and Team. Leads come from one table (biz_leads), fenced per business by the database.
    One build for every client: the business name, services, areas, lead sources and field names come from that business's
    row in "businesses" (settings). Motion Mobile Detailing is the first. None of the Yuzu CRM's code runs here.
    Omni Admins open a business with crm.html?b=<id>; everyone else gets their own.
@@ -10,7 +10,7 @@
   var E=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
   var STAGES=[["new","New"],["quoted","Quoted"],["booked","Booked"],["done","Done"],["paid","Paid"]],SN={lost:"Lost"};STAGES.forEach(function(s){SN[s[0]]=s[1]});
   var SERV=[],AREAS=[],SRC=[],ITEM="Item",HINT="",WORKER="Assigned to";
-  var S={biz:"",rows:null,view:"pipe",col:"new",q:"",lost:false,open:null,home:null,email:"",err:""};
+  var S={biz:"",rows:null,view:"pipe",col:"new",q:"",lost:false,open:null,home:null,email:"",err:"",name:"",short:"",team:null};
   var money=function(n){return "$"+Math.round(+n||0).toLocaleString("en-US")};
   var digits=function(p){var d=String(p||"").replace(/\D/g,"");return d.length===11&&d[0]==="1"?d.slice(1):d};
   var phone=function(p){var d=digits(p);return d.length===10?"("+d.slice(0,3)+") "+d.slice(3,6)+"-"+d.slice(6):String(p||"")};
@@ -58,19 +58,144 @@
     var P=people().filter(function(p){return p.all.some(hit)}).sort(function(a,b){return b.spent-a.spent||new Date(b.r.created_at)-new Date(a.r.created_at)});
     return '<div class="bar"><h1>Customers</h1>'+find()+'</div>'+(P.length?'<div class="list"><div class="row head"><span>Last job</span><span>Customer</span><span>'+E(ITEM)+'</span><span>Jobs done</span><span class="n">Paid</span></div>'+P.map(function(p){var v=Array.from(new Set(p.all.map(function(r){return r.item}).filter(Boolean)));return '<button type="button" class="row" data-id="'+p.r.id+'"><span>'+(p.last?E(when(p.last,{month:"short",day:"numeric",year:"numeric"})):"Not yet")+'</span><span><b>'+E(p.r.name||"No name")+'</b><small>'+E(phone(p.r.phone)||p.r.email||"")+'</small></span><span>'+E(v.join(", ")||"")+'</span><span>'+p.jobs+(p.jobs===1?" job":" jobs")+'</span><span class="n">'+money(p.spent)+'</span></button>'}).join("")+'</div>':'<div class="empty"><h2>'+(S.q?"No matches":"No customers yet")+'</h2><p>'+(S.q?"Try a different search.":"Everyone you add as a lead shows up here with their jobs and what they\'ve paid.")+'</p></div>');
   }
-  function draw(){
+  function draw(quiet){
     document.querySelectorAll(".nav button").forEach(function(b){if(b.dataset.view===S.view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
-    var m=$("#app"),f=document.activeElement&&document.activeElement.id==="q",pos=f?document.activeElement.selectionStart:0;
+    var m=$("#app"),ae=document.activeElement,f=ae&&ae.id==="q";
+    if(quiet&&S.view==="team"&&ae&&m.contains(ae)&&ae.matches("input,select"))return;
+    var pos=f?ae.selectionStart:0;
     if(!S.rows){m.innerHTML='<div class="boot">'+(S.err?'<div class="empty"><h2>Couldn\'t load your leads</h2><p>'+E(S.err)+'</p><button class="btn" type="button" data-retry>Try again</button></div>':"Loading")+'</div>';return}
-    m.innerHTML=S.view==="sched"?sched():S.view==="cust"?cust():pipe();
+    m.innerHTML=S.view==="sched"?sched():S.view==="cust"?cust():S.view==="graph"?graph():S.view==="team"?team():pipe();
+    if(S.view==="graph")gKick();
     if(f){var q=$("#q");if(q){q.focus();q.setSelectionRange(pos,pos)}}
+  }
+
+  /* ---- Knowledge graph (Dec 30 2026): the business in the middle, then its pipeline stages, services, areas, lead sources and
+     team, with every lead tied to the ones it touches. 3D on a canvas, no library, plain black with no space scenery.
+     Drag spins it, scroll or pinch zooms, tap a dot to see what it connects to. The buttons under it reach everything by keyboard. ---- */
+  var G={nodes:[],by:{},sel:null,hov:null,yaw:.6,pitch:.36,zoom:0,pts:{},down:null,moved:false,idle:0,loop:0,last:0,R:300};
+  var fib=function(i,n){var y=n>1?1-2*(i+.5)/n:0,r=Math.sqrt(1-y*y),a=i*2.399963;return [Math.cos(a)*r,y,Math.sin(a)*r]};
+  var calm=function(){try{return matchMedia("(prefers-reduced-motion: reduce)").matches}catch(e){return false}};
+  function gBuild(){
+    var nodes=[],by={},add=function(id,type,label,r){var n={id:id,type:type,label:label,r:r,adj:[],x:0,y:0,z:0};nodes.push(n);by[id]=n;return n},tie=function(a,b){a.adj.push(b);b.adj.push(a)};
+    var root=add("root","root",S.name||"Business",12),uniq=function(a){return Array.from(new Set(a.filter(Boolean)))},R=S.rows||[];
+    var cats=[["stage","Pipeline",STAGES.map(function(s){return s[1]}).concat(R.some(function(r){return r.stage==="lost"})?["Lost"]:[])],
+      ["serv","Services",uniq(SERV.concat.apply(SERV,R.map(function(r){return r.services||[]})))],
+      ["area","Areas",uniq(AREAS.concat(R.map(function(r){return r.area})))],
+      ["src","Lead sources",uniq(SRC.concat(R.map(function(r){return r.source})))],
+      ["team","Team",uniq((S.team||[]).map(function(m){return m.name||m.email}).concat(R.map(function(r){return r.worker})))]].filter(function(c){return c[2].length});
+    cats.forEach(function(c,i){
+      var d=fib(i,cats.length),h=add("c:"+c[0],"cat",c[1],7);h.x=d[0]*250;h.y=d[1]*250*.7;h.z=d[2]*250;tie(root,h);
+      var R2=64+c[2].length*4.5;
+      c[2].forEach(function(v,j){var e=fib(j,c[2].length),n=add("v:"+c[0]+":"+v,"val",v,3.6);n.cat=c[0];n.x=h.x+(e[0]+d[0]*.9)*R2;n.y=h.y+(e[1]+d[1]*.6)*R2;n.z=h.z+(e[2]+d[2]*.9)*R2;tie(h,n)})});
+    R.forEach(function(r,k){
+      var n=add("l:"+r.id,"lead",r.name||phone(r.phone)||"No name",2.6),to=[["stage",SN[r.stage]],["area",r.area],["src",r.source],["team",r.worker]].concat((r.services||[]).map(function(s){return ["serv",s]}));
+      n.ref=r;to.forEach(function(t){var v=t[1]&&by["v:"+t[0]+":"+t[1]];if(v)tie(n,v)});
+      var a=n.adj.length?n.adj:[root],x=0,y=0,z=0;a.forEach(function(p){x+=p.x;y+=p.y;z+=p.z});x/=a.length;y/=a.length;z/=a.length;
+      var m=Math.sqrt(x*x+y*y+z*z)||1,e=fib(k,R.length),far=m+110;n.x=x/m*far+e[0]*34;n.y=y/m*far+e[1]*34;n.z=z/m*far+e[2]*34});
+    var mx=120;nodes.forEach(function(n){mx=Math.max(mx,Math.sqrt(n.x*n.x+n.y*n.y+n.z*n.z))});
+    if(G.sel&&!by[G.sel])G.sel=null;G.hov=null;G.nodes=nodes;G.by=by;G.R=mx;return G;
+  }
+  function gLeads(n){return n.type==="lead"?[n]:n.type==="val"?n.adj.filter(function(a){return a.type==="lead"}):[]}
+  function gPanel(){
+    var n=G.sel&&G.by[G.sel];if(!n)return "";
+    var kids=n.type==="lead"?n.adj:n.type==="val"?gLeads(n):n.adj.filter(function(a){return a.type!=="root"&&(n.type==="root"||a.type==="val")}),r=n.ref;
+    return '<div class="gpop" role="dialog" aria-label="'+E(n.label)+'"><button class="gx" type="button" data-gclose aria-label="Close">\u00d7</button><h3>'+E(n.label)+'</h3>'
+      +(r?'<p>'+E([SN[r.stage],r.item,r.price?money(r.price):""].filter(Boolean).join(" \u00b7 "))+'</p><button class="btn" type="button" data-id="'+E(r.id)+'">Open lead</button>':'<p>'+(n.type==="val"?kids.length+(kids.length===1?" lead":" leads"):n.type==="cat"?kids.length+" in "+E(n.label.toLowerCase()):(S.rows||[]).length+((S.rows||[]).length===1?" lead":" leads"))+'</p>')
+      +(kids.length?'<div class="gk">'+kids.slice(0,40).map(function(k){return '<button type="button" data-gn="'+E(k.id)+'">'+E(k.label)+'</button>'}).join("")+(kids.length>40?'<span>'+(kids.length-40)+' more</span>':"")+'</div>':(n.type==="val"?'<p class="gs">No leads here yet.</p>':""))+'</div>';
+  }
+  function graph(){
+    gBuild();
+    return '<div class="bar"><h1>Knowledge graph</h1></div><div class="gwrap"><canvas id="gc" tabindex="0" role="img" aria-label="3D map of '+E(S.name)+': pipeline, services, areas, lead sources, team and every lead. Use the buttons below it to open any part."></canvas>'
+      +'<div class="gctl"><button type="button" data-gz="in" aria-label="Zoom in">+</button><button type="button" data-gz="out" aria-label="Zoom out">\u2212</button><button type="button" data-gz="fit">Reset</button></div>'
+      +(G.sel?"":'<div class="gleg">'+G.by.root.adj.map(function(c){return '<button type="button" data-gn="'+E(c.id)+'">'+E(c.label)+' <span>'+(c.adj.length-1)+'</span></button>'}).join("")+'</div>')+gPanel()+'</div>'
+      +'<p class="hintp">'+((S.rows||[]).length?"":"Leads appear here as you add them, each tied to its stage, services, area, source and who it\u2019s assigned to. ")+'Drag to spin it, scroll or pinch to zoom, tap a dot to see what it connects to.</p>';
+  }
+  function gFit(c){return Math.max(.1,Math.min(c.clientWidth,c.clientHeight)/(2*(G.R+60))*(c.clientWidth>=760?1.45:1.2))}
+  function gProj(c){
+    var w=c.clientWidth,h=c.clientHeight,cy=Math.cos(G.yaw),sy=Math.sin(G.yaw),cp=Math.cos(G.pitch),sp=Math.sin(G.pitch),F=Math.max(900,G.R*2.4);if(!G.zoom)G.zoom=gFit(c);
+    var ox=G.sel&&w>=760?-150:0;
+    G.nodes.forEach(function(n){var x1=n.x*cy+n.z*sy,z1=-n.x*sy+n.z*cy,y2=n.y*cp-z1*sp,z2=n.y*sp+z1*cp,s=G.zoom*F/Math.max(60,F+z2);n.sx=w/2+ox+x1*s;n.sy=h/2+y2*s;n.ss=s;n.sz=z2});
+    return {w:w,h:h};
+  }
+  function gRender(){
+    var c=$("#gc");if(!c)return false;var o=gProj(c),w=o.w,h=o.h,dpr=Math.min(2,window.devicePixelRatio||1);
+    if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
+    var x=c.getContext("2d");if(!x)return true;x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
+    var cur=G.sel&&G.by[G.sel],hl={},any=!!cur,R=G.R,fz=gFit(c);if(cur){hl[cur.id]=1;cur.adj.forEach(function(a){hl[a.id]=1})}
+    var depth=function(n){return Math.max(.35,Math.min(1,1-(n.sz/(R*1.3))*.5))};
+    x.strokeStyle="#fff";
+    G.nodes.forEach(function(n){n.adj.forEach(function(a){if(a.id<n.id)return;var on=cur&&(n===cur||a===cur);x.globalAlpha=any?(on?.9:.04):(n.type==="lead"||a.type==="lead"?.1:.2)*Math.min(depth(n),depth(a));x.lineWidth=on?1.4:1;x.beginPath();x.moveTo(n.sx,n.sy);x.lineTo(a.sx,a.sy);x.stroke()})});
+    G.nodes.slice().sort(function(a,b){return b.sz-a.sz}).forEach(function(n){
+      var r=Math.max(1.8,n.r*n.ss*1.15),a=(any&&!hl[n.id]?.16:1)*depth(n);x.globalAlpha=a;
+      if(n.type==="lead"){x.fillStyle="#000";x.strokeStyle="#fff";x.lineWidth=Math.max(1.2,r*.36);x.beginPath();x.arc(n.sx,n.sy,r,0,6.2832);x.fill();x.stroke()}
+      else{x.fillStyle="#fff";x.beginPath();x.arc(n.sx,n.sy,r,0,6.2832);x.fill();if(n.type!=="val"){x.globalAlpha=a*.5;x.lineWidth=1;x.strokeStyle="#fff";x.beginPath();x.arc(n.sx,n.sy,r+4,0,6.2832);x.stroke()}}
+      if(G.sel===n.id||G.hov===n.id){x.globalAlpha=1;x.strokeStyle="#fff";x.lineWidth=1.5;x.beginPath();x.arc(n.sx,n.sy,r+7,0,6.2832);x.stroke()}});
+    x.textAlign="center";x.textBaseline="top";x.lineJoin="round";var used=[],rank={root:0,cat:1,val:2,lead:3};
+    G.nodes.slice().sort(function(a,b){return (G.sel===a.id||G.hov===a.id?-1:rank[a.type])-(G.sel===b.id||G.hov===b.id?-1:rank[b.type])}).forEach(function(n){
+      var hub=n.type==="root"||n.type==="cat",show=hub?(!any||hl[n.id]):any?hl[n.id]:n.type==="val"?G.zoom>fz*1.5:G.zoom>fz*2.6;if(G.hov===n.id)show=true;if(!show)return;
+      var r=Math.max(1.8,n.r*n.ss*1.15)+(hub?4:0),t=n.label.length>26?n.label.slice(0,25)+"\u2026":n.label;x.font=(n.type==="root"?"800 15px ":hub?"700 13px ":"500 12px ")+"Gabarito,system-ui,sans-serif";
+      var tw=x.measureText(t).width,bx=n.sx-tw/2-4,by=n.sy+r+4,clash=used.some(function(q){return bx<q[0]+q[2]&&bx+tw+8>q[0]&&by<q[1]+18&&by+18>q[1]});
+      if(clash&&G.sel!==n.id&&G.hov!==n.id)return;used.push([bx,by,tw+8]);
+      x.globalAlpha=(any&&!hl[n.id]?.5:1)*Math.max(.55,depth(n));x.strokeStyle="#000";x.lineWidth=4;x.strokeText(t,n.sx,by+2);x.fillStyle=hub?"#fff":"#d9d9d9";x.fillText(t,n.sx,by+2)});
+    x.globalAlpha=1;return true;
+  }
+  function gTick(){G.loop=0;if(S.view!=="graph"||!$("#gc"))return;var now=Date.now(),dt=Math.min(.05,(now-(G.last||now))/1000);G.last=now;
+    if(!G.sel&&!Object.keys(G.pts).length&&!calm()&&now-G.idle>1400)G.yaw+=dt*.07;gRender();G.loop=requestAnimationFrame(gTick)}
+  function gKick(){if(!G.loop){G.last=0;G.loop=requestAnimationFrame(gTick)}gRender()}
+  function gPick(e){var c=$("#gc"),b=c.getBoundingClientRect(),mx=e.clientX-b.left,my=e.clientY-b.top,best=null,bd=1e9;gProj(c);
+    G.nodes.forEach(function(n){var d=Math.hypot(n.sx-mx,n.sy-my);if(d<=Math.max(n.r*n.ss*1.9,18)&&d<bd){bd=d;best=n}});return best}
+  function gSel(id){G.sel=id&&G.by[id]?id:null;G.idle=Date.now();draw()}
+  document.addEventListener("pointerdown",function(e){if(!e.target.closest||!e.target.closest("#gc"))return;G.pts[e.pointerId]={x:e.clientX,y:e.clientY};G.down={x:e.clientX,y:e.clientY};G.moved=false;G.idle=Date.now()});
+  document.addEventListener("pointermove",function(e){
+    var p=G.pts[e.pointerId],c=$("#gc");if(!c)return;
+    if(!p){if(e.pointerType==="mouse"&&e.target===c){var n=gPick(e),id=n?n.id:null;if(id!==G.hov){G.hov=id;c.style.cursor=id?"pointer":"grab"}}return}
+    var ids=Object.keys(G.pts);G.idle=Date.now();
+    if(ids.length===1){if(!G.moved&&Math.abs(e.clientX-G.down.x)+Math.abs(e.clientY-G.down.y)>6)G.moved=true;
+      if(G.moved){G.yaw+=(e.clientX-p.x)*.008;G.pitch=Math.max(-1.35,Math.min(1.35,G.pitch+(e.clientY-p.y)*.006))}p.x=e.clientX;p.y=e.clientY}
+    else if(ids.length===2){var o=G.pts[ids[0]===String(e.pointerId)?ids[1]:ids[0]],d0=Math.hypot(p.x-o.x,p.y-o.y)||1,fz=gFit(c);p.x=e.clientX;p.y=e.clientY;G.moved=true;
+      G.zoom=Math.max(fz*.4,Math.min(fz*10,G.zoom*((Math.hypot(p.x-o.x,p.y-o.y)||1)/d0)))}
+  });
+  ["pointerup","pointercancel"].forEach(function(k){document.addEventListener(k,function(e){
+    var had=G.pts[e.pointerId];delete G.pts[e.pointerId];G.idle=Date.now();
+    if(k==="pointerup"&&had&&!G.moved&&e.target.closest&&e.target.closest("#gc")){var n=gPick(e);gSel(n?n.id:null)}})});
+  document.addEventListener("wheel",function(e){var c=e.target.closest&&e.target.closest("#gc");if(!c)return;e.preventDefault();G.idle=Date.now();var fz=gFit(c);G.zoom=Math.max(fz*.4,Math.min(fz*10,G.zoom*(e.deltaY<0?1.12:1/1.12)))},{passive:false});
+  document.addEventListener("keydown",function(e){
+    if(S.view!=="graph"||S.open)return;if(e.key==="Escape"&&G.sel){gSel(null);return}
+    if(!e.target||e.target.id!=="gc")return;var m={ArrowLeft:[-.18,0],ArrowRight:[.18,0],ArrowUp:[0,-.12],ArrowDown:[0,.12]}[e.key];
+    if(m){e.preventDefault();G.idle=Date.now();G.yaw+=m[0];G.pitch=Math.max(-1.35,Math.min(1.35,G.pitch+m[1]))}});
+
+  /* ---- Team (Dec 30 2026): who has a login for this business. Everyone on the team can see the list. The business's admin
+     can add, reset and remove team members; an Omni Admin can do the same for admins too. Saved by the edge function "biz-team". ---- */
+  var T={pw:null,busy:false};
+  var canRun=function(){return S.home.home==="all"||(S.team||[]).some(function(m){return m.email===S.email.toLowerCase()&&m.role==="admin"})};
+  var canTouch=function(m){return m.email!==S.email.toLowerCase()&&(S.home.home==="all"||(canRun()&&m.role==="member"))};
+  var roleName=function(r){return (S.short||"Business")+(r==="admin"?" Admin":" Team")};
+  async function loadTeam(){var r=await db.from("biz_members").select("email,name,role,added_at").eq("business",S.biz).order("added_at");if(!r.error){S.team=r.data;if(S.view==="team"||S.view==="graph")draw(true)}else if(S.view==="team")toast("Couldn't load the team")}
+  async function teamCall(body){
+    if(T.busy)return false;T.busy=true;
+    try{var s=(await db.auth.getSession()).data.session,r=await fetch(C.supabaseUrl+"/functions/v1/biz-team",{method:"POST",headers:{"content-type":"application/json",apikey:C.supabaseAnonKey,authorization:"Bearer "+(s?s.access_token:"")},body:JSON.stringify(Object.assign({business:S.biz},body))}),j=await r.json().catch(function(){return {}});
+      if(!r.ok||j.error){toast(j.error||"That didn't save. Try again.");return false}return true}
+    catch(e){toast("Check your connection and try again.");return false}finally{T.busy=false}
+  }
+  function team(){
+    var L=S.team,run=L&&canRun(),omni=S.home.home==="all";
+    if(!L)return '<div class="bar"><h1>Team</h1></div><div class="boot">Loading</div>';
+    return '<div class="bar"><h1>Team</h1></div>'+(L.length?'<div class="list">'+L.map(function(m){
+        var me=m.email===S.email.toLowerCase(),t=canTouch(m);
+        return '<div class="trow"><span><b>'+E(m.name||m.email.split("@")[0])+(me?" (you)":"")+'</b><small>'+E(m.email)+'</small></span><span>'+E(roleName(m.role))+'</span><span class="ta">'+(t?'<button class="btn line" type="button" data-tpw="'+E(m.email)+'">Set password</button><button class="btn bad" type="button" data-trm="'+E(m.email)+'">Remove</button>':"")+'</span></div>'
+          +(T.pw===m.email?'<form class="tform" id="tpf"><label class="f">New password for '+E(m.email)+'<input id="tpw" type="password" autocomplete="new-password" minlength="8" required></label><button class="btn">Save password</button><button class="btn line" type="button" data-tpw="">Cancel</button></form>':"")}).join("")+'</div>'
+      :'<div class="empty"><h2>No one yet</h2><p>'+(run?"Add the first login below.":"Your admin adds people here.")+'</p></div>')
+      +(run?'<section class="tadd"><h2>Add a login</h2><form class="g" id="taf"><label class="f">Name<input name="name" autocomplete="off" maxlength="80" required></label><label class="f">Email<input name="email" type="email" autocomplete="off" maxlength="200" required></label>'
+        +(omni?'<label class="f">Position<select name="role"><option value="member">'+E(roleName("member"))+'</option><option value="admin">'+E(roleName("admin"))+'</option></select></label>':"")
+        +'<label class="f">Password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><div class="w"><button class="btn">Add login</button></div></form><p class="hintp">They sign in at the same sign-in page and land straight in '+E(S.name)+'. '+(omni?"Admins can add and remove team members. ":"")+'Team members can use the CRM and see this list, but can\u2019t change it.</p></section>'
+      :'<p class="hintp">Only your admin can add or remove people.</p>');
   }
 
   /* ---- Data ---- */
   async function load(){
     var r=await db.from("biz_leads").select("*").eq("business",S.biz).order("created_at",{ascending:false}).limit(5000);
     if(r.error){S.err="Check your connection.";if(!S.rows)draw();else toast("Couldn't refresh");return}
-    S.err="";S.rows=r.data;draw();
+    S.err="";S.rows=r.data;draw(true);
   }
   async function save(id,v){
     var r=id?await db.from("biz_leads").update(v).eq("id",id).select():await db.from("biz_leads").insert(Object.assign({business:S.biz},v)).select();
@@ -122,7 +247,12 @@
     var ac=$(".acct");if(ac&&ac.open&&!t.closest(".acct"))ac.open=false;
     if(t.classList.contains("scrim")){close();return}
     if(!b)return;var d=b.dataset;
-    if(d.view){S.view=d.view;S.q="";draw();window.scrollTo(0,0)}
+    if(d.view){S.view=d.view;S.q="";T.pw=null;draw();window.scrollTo(0,0);if(d.view==="team")loadTeam()}
+    else if(d.gn)gSel(d.gn);
+    else if("gclose" in d)gSel(null);
+    else if(d.gz){var gc=$("#gc"),fz=gFit(gc);G.zoom=d.gz==="fit"?fz:Math.max(fz*.4,Math.min(fz*10,G.zoom*(d.gz==="in"?1.3:1/1.3)));if(d.gz==="fit"){G.yaw=.6;G.pitch=.36;gSel(null)}G.idle=Date.now()}
+    else if("tpw" in d){T.pw=d.tpw||null;draw();var tp=$("#tpw");if(tp)tp.focus()}
+    else if(d.trm){var em=d.trm,mm=(S.team||[]).find(function(x){return x.email===em});if(!confirm("Remove "+((mm&&mm.name)||em)+"? Their login stops working right away."))return;teamCall({action:"remove",email:em}).then(function(ok){if(ok){toast("Removed");loadTeam()}})}
     else if("new" in d)sheet({services:[],stage:"new",notes:[]});
     else if(d.col){S.col=d.col;draw()}
     else if("lost" in d){S.lost=!S.lost;draw()}
@@ -140,6 +270,8 @@
     e.preventDefault();
     if(e.target.id==="lf")$("[data-save]").click();
     if(e.target.id==="nf"){var t=$("#nt").value.trim();if(!t)return;once(async function(){var r=S.open,cur=S.rows.find(function(x){return x.id===r.id})||r,n=await commit({notes:(cur.notes||[]).concat([{t:t,at:new Date().toISOString(),by:S.home.name||S.email.split("@")[0]}])});if(n){sheet(n);$("#nt").focus()}})}
+    if(e.target.id==="taf"){var tf=e.target,fd=function(n){return tf.elements[n]?tf.elements[n].value:""},nm=fd("name").trim(),em2=fd("email").trim().toLowerCase();if(fd("password").length<8)return toast("Use a password with 8 or more characters");teamCall({action:"add",email:em2,name:nm,role:fd("role")||"member",password:fd("password")}).then(function(ok){if(ok){tf.reset();toast("Login added for "+em2);loadTeam()}})}
+    if(e.target.id==="tpf"){var who=T.pw,cur=(S.team||[]).find(function(x){return x.email===who}),pv=$("#tpw").value;if(!cur)return;if(pv.length<8)return toast("Use a password with 8 or more characters");teamCall({action:"add",email:who,name:cur.name||"",role:cur.role,password:pv}).then(function(ok){if(ok){T.pw=null;toast("Password saved for "+who);draw()}})}
     if(e.target.id==="pf"){var p=$("#np");if(p.value.length<8)return toast("Use 8 or more characters");db.auth.updateUser({password:p.value}).then(function(r){if(r.error)return toast("Couldn't change it: "+r.error.message);p.value="";toast("Password changed")})}
   });
   document.addEventListener("input",function(e){if(e.target.id==="q"){S.q=e.target.value;draw()}});
@@ -163,12 +295,12 @@
     if(bz.error){S.err="Check your connection.";draw();return}
     if(!bz.data){location.replace("/login.html");return}
     var st=bz.data.settings||{};SERV=st.services||[];AREAS=st.areas||[];SRC=st.sources||["Referral","Website","Other"];ITEM=st.item_label||ITEM;HINT=st.item_hint||"";WORKER=st.worker_label||WORKER;
-    document.title=bz.data.name+" \u00b7 Twister";$("#bn").textContent=bz.data.name;
+    document.title=bz.data.name+" \u00b7 Twister";$("#bn").textContent=bz.data.name;S.name=bz.data.name;S.short=bz.data.short||bz.data.name;
     S.home=h.data;S.email=s.user.email;
     $("#who").innerHTML=E(h.data.label);
     $("#menu").innerHTML='<p>'+E(s.user.email)+'<br>'+E(h.data.label)+'</p>'+(h.data.home==="all"?'<button class="btn line sw" type="button" data-switch>Switch business</button>':'')+'<form id="pf" style="display:grid;gap:8px"><label class="f">New password<input id="np" type="password" autocomplete="new-password"></label><button class="btn line">Change password</button></form><button class="btn line" type="button" id="out">Sign out</button>';
     if(h.data.home==="all")$("#switch").hidden=false;
-    $("#hdr").hidden=false;await load();
+    $("#hdr").hidden=false;await load();loadTeam();
     var tm;db.channel("biz-"+S.biz).on("postgres_changes",{event:"*",schema:"public",table:"biz_leads",filter:"business=eq."+S.biz},function(){clearTimeout(tm);tm=setTimeout(load,400)}).subscribe();
     document.addEventListener("visibilitychange",function(){if(!document.hidden)load()});
   })();
