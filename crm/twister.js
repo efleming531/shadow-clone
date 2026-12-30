@@ -5,6 +5,7 @@
    Human mode (Dec 30 2026): Twister is the closer on a practice Zoom call and you play the homeowner. Say "human mode" to start it and "end the call" to stop.
    Each score is kept, and what it was told to fix goes into its next calls.
    Ears: the browser's speech recognition. Voice: the device's built-in voice for now; speak() is the one place to swap in a cloned voice.
+   The center of the screen is the Twister logo with its swirl spinning.
    Loads after forge-vault-p.js from crm-41.js. To remove: take it out of that list. */
 (function(){
   if(!window.__forgeVault||window.__twister)return;window.__twister=1;
@@ -95,18 +96,18 @@
   function start(m){hush();S.mode=m;S.err="";S.log[m]=[];S.score=null;S.live=true;S.on=!!SR;past();send("")}
   async function past(){var md=S.mode;if(md==="talk")return;try{var r=await db.from("twister_tests").select("score").eq("kind",md==="close"?"closer":"rep").order("created_at",{ascending:false}).limit(8);if(md!==S.mode)return;S.past=(r.data||[]).filter(function(x){return x.score!=null}).reverse();if(S.open)draw()}catch(e){}}
 
-  // ---- the core ----
-  var P=[],i,g=Math.PI*(3-Math.sqrt(5));for(i=0;i<620;i++){var y=1-i/619*2,q=Math.sqrt(1-y*y);P.push([Math.cos(g*i)*q,y,Math.sin(g*i)*q,Math.random()*6.28])}
-  var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches;
+  // ---- the core: the Twister logo, swirl spinning (Dec 30 2026). Faster while it thinks and talks. ----
+  var TAIL=new Path2D("M310 862 272 1096 516 1010Z"),SWIRL=new Path2D("M421 678A179.5 179.5 0 0 0 780 678A134.5 134.5 0 0 0 511 678A89.5 89.5 0 0 0 690 678A44.75 44.75 0 0 0 600.5 678"),BALL=new Path2D();BALL.arc(600.5,677.5,343.5,0,6.2832);
+  var calm=window.matchMedia&&matchMedia("(prefers-reduced-motion:reduce)").matches,ang=0,spd=.5,lt=0;
   function paint(t){
     raf=0;var c=$("#twC");if(!c||!S.open)return;var d=Math.min(2,window.devicePixelRatio||1),w=c.clientWidth,h=c.clientHeight;if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
-    var x=c.getContext("2d"),A=S.mode==="test"?"255,178,64":S.mode==="close"?"126,214,255":"255,255,255",tt=calm?0:(t-t0)/1000,pulse=S.state==="speaking"?(.55+.45*Math.sin(tt*9)*Math.sin(tt*5.3)):S.state==="listening"?(.8+.2*Math.sin(tt*4)):1;
-    amp+=(want*(calm?1:pulse)-amp)*.12;x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);var R=Math.min(w,h)*.29,cx=w/2,cy=h/2,k;
-    var gr=x.createRadialGradient(cx,cy,0,cx,cy,R*1.5);gr.addColorStop(0,"rgba("+A+","+(.18+amp*.6)+")");gr.addColorStop(.35,"rgba("+A+","+(.05+amp*.16)+")");gr.addColorStop(1,"rgba("+A+",0)");x.fillStyle=gr;x.fillRect(0,0,w,h);
-    var a=tt*(S.state==="thinking"?1.5:.35),ca=Math.cos(a),sa=Math.sin(a);
-    P.forEach(function(p){var X=p[0]*ca+p[2]*sa,Z=p[2]*ca-p[0]*sa,r=R*(1+amp*.22*Math.sin(p[3]+tt*7)),z=(Z+1)/2;x.fillStyle="rgba("+A+","+(.12+z*.75)+")";var s=.7+z*1.5;x.fillRect(cx+X*r-s/2,cy+p[1]*r-s/2,s,s)});
-    x.strokeStyle="rgba("+A+",.55)";x.lineWidth=1.5;[[1.28,.2,0,5.2],[1.4,-.13,1,2.1],[1.4,-.13,3.9,1.5]].forEach(function(r){x.beginPath();x.arc(cx,cy,R*r[0],r[2]+tt*r[1],r[2]+tt*r[1]+r[3]);x.stroke()});
-    x.lineWidth=1;for(k=0;k<72;k++){var an=k/72*6.2832,l=R*(1.5+(k%6?.03:.07)+(S.state==="speaking"||S.state==="listening"?amp*.14*Math.abs(Math.sin(k*1.7+tt*6)):0));x.strokeStyle="rgba("+A+","+(k%6?.28:.6)+")";x.beginPath();x.moveTo(cx+Math.cos(an)*R*1.5,cy+Math.sin(an)*R*1.5);x.lineTo(cx+Math.cos(an)*l,cy+Math.sin(an)*l);x.stroke()}
+    var x=c.getContext("2d"),A=S.mode==="test"?"255,178,64":S.mode==="close"?"126,214,255":"255,255,255",tt=calm?0:(t-t0)/1000,dt=Math.min(.05,Math.max(0,(t-lt)/1000));lt=t;
+    var pulse=S.state==="speaking"?(.55+.45*Math.sin(tt*9)*Math.sin(tt*5.3)):S.state==="listening"?(.8+.2*Math.sin(tt*4)):1;
+    amp+=(want*(calm?1:pulse)-amp)*.12;spd+=((S.state==="thinking"?7:S.state==="speaking"?3.2:S.state==="listening"?1.4:.6)-spd)*.05;if(!calm)ang+=spd*dt;
+    x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,w,h);var R=Math.min(w,h)*.31*(1+amp*.1),cx=w/2,cy=h/2-R*.08,k=R/343.5,i;
+    for(i=1;i<4;i++){var o=amp*(.42-.11*i);if(o>.02){x.strokeStyle="rgba("+A+","+o+")";x.lineWidth=2;x.beginPath();x.arc(cx,cy,R*(1.08+i*.11*(.6+amp)),0,6.2832);x.stroke()}}
+    x.save();x.translate(cx,cy);x.scale(k,k);x.translate(-600.5,-677.5);x.fillStyle="rgb("+A+")";x.fill(TAIL);x.fill(BALL);
+    x.translate(600.5,677.5);x.rotate(ang);x.translate(-600.5,-677.5);x.strokeStyle="#000";x.lineWidth=49;x.lineCap="round";x.stroke(SWIRL);x.restore();
     raf=requestAnimationFrame(paint);
   }
   function open(){S.open=true;S.err="";$("#tw").hidden=false;document.documentElement.style.overflow="hidden";t0=performance.now();set("idle");if(!raf)raf=requestAnimationFrame(paint);past();var b=$('#tw [data-tw=mic]')||$('#tw [data-tw=close]');if(b)b.focus()}
