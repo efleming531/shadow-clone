@@ -19,7 +19,7 @@
   html{background:#fff!important}
   ${V} ::selection{background:#000;color:#fff}
   /* Logos in the top bar were drawn for dark or colored bars: shown as solid black on the white bar. */
-  ${V} header.top img.logo,${V} header.top .wz-brand svg{filter:brightness(0)}
+  ${V} header.top img.logo,${V} header.top .wz-brand svg{filter:brightness(0)!important;mix-blend-mode:normal!important}
   ${V} header.top .wz-brand,${V} header.top .sw-brand{color:#000!important}
   ${V} header.top .sw-brand i{background:#000!important}
   /* Page tabs stay underlined (not filled) in every account. */
