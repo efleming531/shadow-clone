@@ -66,6 +66,10 @@
   ${B} .scrim{background:rgba(16,25,42,.42)}
   ${B} .toast{font-size:13px;box-shadow:0 6px 24px rgba(16,25,42,.25)}
 
+  ${B} .f input,${B} .f select,${B} .f textarea,${B} .notebar input,${B} .biz .f input{background:var(--panel)}
+  ${B} #v-calendar .day.lock{background:repeating-linear-gradient(135deg,var(--panel),var(--panel) 6px,var(--raise) 6px,var(--raise) 12px)}
+  body.biz-wisely header.top{background:#fff!important}
+
   ${B} .side{width:220px;padding-inline:10px}
   @media(min-width:901px){${B}.side-open{padding-left:220px}}
   .side .side-hd b{letter-spacing:0;text-transform:none;font-size:13px}
