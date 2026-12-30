@@ -169,3 +169,13 @@ label.btn{cursor:pointer}
 .hb b{font-variant-numeric:tabular-nums;min-width:3ch;text-align:right}
 .day .none{color:var(--soft)}
 @media(max-width:760px){.two{grid-template-columns:1fr}.pl{grid-template-columns:1fr;gap:4px}.steps button{font-size:14px}}
+
+/* Pipeline area: its pages run across the top as underlined tabs, the same as the Yuzu CRM */
+.subtabs{display:flex;gap:26px;border-bottom:1px solid var(--hair);margin:-6px 0 22px;overflow-x:auto;scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 0 10px;font-weight:500;font-size:16px;color:var(--soft);white-space:nowrap}
+.subtabs button:hover{color:var(--ink)}
+.subtabs button[aria-current=page]{color:var(--ink);font-weight:700;border-bottom-color:var(--ink)}
+.subtabs span{margin-left:6px;font-size:13px;font-weight:600;background:var(--fill);border-radius:999px;padding:1px 7px;color:var(--ink)}
+.nav button svg{width:18px;height:18px;flex:none}.nav button{display:inline-flex;align-items:center;gap:8px}
+@media(max-width:760px){.subtabs{gap:20px;margin:-4px -16px 18px;padding:0 16px}}

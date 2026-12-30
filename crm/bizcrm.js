@@ -3,7 +3,8 @@
    One build for every client: the business name, services, areas, lead sources and field names come from that business's
    row in "businesses" (settings). Motion Mobile Detailing is the first. None of the Yuzu CRM's code runs here.
    Omni Admins open a business with crm.html?b=<id>; everyone else gets their own.
-   Same structure as the Yuzu CRM. A lead sits in one stage at a time, and the stage decides which pipeline it shows on:
+   Same layout as the Yuzu CRM: the side menu holds the areas (Pipeline, Schedule, Graph, Settings) and the Pipeline area's pages run
+   across the top as tabs: Marketing, Ops, Retention, Deals, Contacts, Imported. A lead sits in one stage at a time, and the stage decides which pipeline it shows on:
      Marketing: New lead, Contacted, Quoted, Lost.   Ops: Booked, Done (balance due), Paid.   Retention: Cancelled, Reaching out, Saved, Refunded.
    Imported contacts (imported = true, brought in from a CSV file) stay off the boards, Contacts, Deals, Schedule and the graph until someone moves them into Marketing. */
 (function(){
@@ -27,6 +28,8 @@
   function hit(r){var q=S.q.trim().toLowerCase();if(!q)return true;var d=q.replace(/\D/g,"");return [r.name,r.email,r.item,r.address,r.area,(r.services||[]).join(" ")].join(" ").toLowerCase().indexOf(q)>-1||(d.length>2&&digits(r.phone).indexOf(d)>-1)}
 
   /* ---- Pages ---- */
+  var GROUP=[["mkt","Marketing"],["ops","Ops"],["ret","Retention"],["deals","Deals"],["cust","Contacts"],["imp","Imported"]],inPipe=function(v){return GROUP.some(function(g){return g[0]===v})};
+  function subnav(){var n=(S.rows||[]).filter(function(r){return r.imported}).length;return '<nav class="subtabs" aria-label="Pipeline pages">'+GROUP.map(function(g){return '<button type="button" data-view="'+g[0]+'"'+(S.view===g[0]?' aria-current="page"':'')+'>'+g[1]+(g[0]==="imp"&&n?'<span>'+n+'</span>':'')+'</button>'}).join("")+'</nav>'}
   var live=function(){return (S.rows||[]).filter(function(r){return !r.imported})};
   var tile=function(b,s){return '<div><b>'+b+'</b><span>'+s+'</span></div>'},pl=function(n,w){return n+" "+w+(n===1?"":"s")};
   function stats(p){
@@ -107,12 +110,13 @@
     await load();toast("Imported "+pl(done,"contact"));
   }
   function draw(quiet){
-    document.querySelectorAll(".nav button").forEach(function(b){if(b.dataset.view===S.view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+    document.querySelectorAll(".nav button").forEach(function(b){if(b.dataset.area==="pipe"?inPipe(S.view):b.dataset.view===S.view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+    if(inPipe(S.view))S.lastPipe=S.view;
     var m=$("#app"),ae=document.activeElement,f=ae&&ae.id==="q";
     if(quiet&&S.view==="settings"&&ae&&m.contains(ae)&&ae.matches("input,select"))return;
     var pos=f?ae.selectionStart:0;
     if(!S.rows){m.innerHTML='<div class="boot">'+(S.err?'<div class="empty"><h2>Couldn\'t load your leads</h2><p>'+E(S.err)+'</p><button class="btn" type="button" data-retry>Try again</button></div>':"Loading")+'</div>';return}
-    m.innerHTML=S.view==="sched"?sched():S.view==="cust"?cust():S.view==="deals"?deals():S.view==="imp"?imported():S.view==="graph"?graph():S.view==="settings"?settings():pipe(PIPES[S.view]?S.view:"mkt");
+    m.innerHTML=(inPipe(S.view)?subnav():"")+(S.view==="sched"?sched():S.view==="cust"?cust():S.view==="deals"?deals():S.view==="imp"?imported():S.view==="graph"?graph():S.view==="settings"?settings():pipe(PIPES[S.view]?S.view:"mkt"));
     if(S.view==="graph"&&$("#gc"))gKick();
     if(f){var q=$("#q");if(q){q.focus();q.setSelectionRange(pos,pos)}}
   }
@@ -331,7 +335,7 @@
     var ac=$(".acct");if(ac&&ac.open&&!t.closest(".acct"))ac.open=false;
     if(t.classList.contains("scrim")){close();return}
     if(!b)return;var d=b.dataset;
-    if(d.view){S.view=d.view;S.q="";T.pw=null;draw();window.scrollTo(0,0);if(d.view==="settings"){ST.link="";loadConn();loadTeam()}}
+    if(d.view){S.view=d.area==="pipe"?S.lastPipe||"mkt":d.view;S.q="";T.pw=null;draw();window.scrollTo(0,0);if(S.view==="settings"){ST.link="";loadConn();loadTeam()}}
     else if(d.stab){ST.tab=d.stab;draw()}
     else if(d.conn)connDo(d.conn);
     else if(d.gn)gSel(d.gn);
