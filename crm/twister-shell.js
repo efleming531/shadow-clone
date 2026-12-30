@@ -4,7 +4,7 @@
      - the side menu is always open (no pop-out), with the Twister logo and the business name at the top
      - "+ New lead" moves from the top bar into the side menu, under the name; the old top bar empties out
      - a Settings button (gear) and who is signed in sit at the bottom, above Switch (Switch only exists for Omni Admins)
-   Settings opens a small panel: account, change password, sign out. On phones and narrow windows the pop-out menu is unchanged.
+   Settings opens a small panel: account, change password, sign out, and (Omni Admin, in the Twister section) Manage logins, which opens the Logins page that used to be a tab. On phones and narrow windows the pop-out menu is unchanged.
    Loads from crm-41.js after pro-theme.js. To remove: take it out of that list. */
 (function(){
   if(window.__twShell)return;window.__twShell=1;
@@ -19,6 +19,7 @@
   var bizName=function(){var b=document.body.className;return /\bbiz-vault\b/.test(b)?NAMES.forge:/\bbiz-wisely\b/.test(b)?NAMES.wisely:/\bbiz-solar\b/.test(b)?NAMES.solarwizard:NAMES.yuzu};
   document.head.insertAdjacentHTML("beforeend",'<style id="twShellCss">'
    +'#side .tw-brand,#side .tw-set,#side .tw-who{display:none}'
+   +'button[data-view="logins"],button[data-nav="logins"]{display:none!important}'
    +'@media(min-width:941px){'
    +'#side .tw-brand,#side .tw-set{display:flex}#side .tw-who{display:block}'
    +'#side .side-hd,#menuBtn,header.top .logo,header.top .sw-brand,header.top .fv-brand,header.top .wz-brand,header.top [data-pulse-top],.side-scrim,#sideScrim{display:none!important}'
@@ -56,6 +57,7 @@
       +'<section><h3>Account</h3><p><b>'+E(em)+'</b><br>'+E(home.label||who.textContent||"")+' \u00b7 '+E(bizName())+'</p></section>'
       +'<form id="twPw" style="display:grid;gap:12px"><label>New password<input id="twNp" type="password" autocomplete="new-password" minlength="8" required></label><div><button class="tw-b">Change password</button></div><p class="tw-msg" id="twMsg" role="status"></p></form>'
       +'<section><button class="tw-b" type="button" data-tw="out">Sign out</button></section>'
+      +(home.home==="all"&&window.__bizAccess&&/\bbiz-vault\b/.test(document.body.className)&&typeof setView==="function"?'<section><h3>Logins</h3><p>Who can sign in to what, across every business.</p><div style="margin-top:10px"><button class="tw-b" type="button" data-tw="logins">Manage logins</button></div></section>':home.home==="all"?'<section><h3>Logins</h3><p>Logins for every business are managed from the Twister section: Switch business, open Twister, then Settings.</p></section>':"")
       +'</div></div></div>');
     set.setAttribute("aria-pressed","true");var c=document.querySelector('#twSet [data-tw=close]');if(c)c.focus();
   }
@@ -66,6 +68,7 @@
     if(e.target===s)return shut();
     var b=e.target.closest&&e.target.closest("[data-tw]");if(!b)return;
     if(b.dataset.tw==="close")shut();
+    else if(b.dataset.tw==="logins"){back=null;shut();setView("logins");window.scrollTo(0,0)}
     else if(b.dataset.tw==="out"){var c=client();var done=function(){try{sessionStorage.clear()}catch(x){}location.replace("/login.html")};if(c)c.auth.signOut().then(done,done);else done()}
   });
   document.addEventListener("submit",function(e){
