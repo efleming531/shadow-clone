@@ -37,9 +37,11 @@
    +'</style>');
   var brand=document.createElement("div");brand.className="tw-brand";
   var set=document.createElement("button");set.type="button";set.className="tw-set";set.innerHTML=GEAR+"<span>Settings</span>";
-  var who=document.createElement("div");who.className="tw-who";who.textContent=home.label||"Signed in";
+  var who=document.createElement("div");who.className="tw-who";who.textContent=home.label||(home.home==="all"?"Omni Admin":"");
   side.insertBefore(brand,side.firstChild);side.appendChild(set);side.appendChild(who);
   var paint=function(){var n=bizName();if(brand.dataset.n!==n){brand.dataset.n=n;brand.innerHTML=LOGO+"<span>"+E(n)+"</span>"}};
+  // The position name (Omni Admin, Yuzu Admin...) comes from the database, the same answer the sign-in page gets.
+  if(!home.label)setTimeout(function(){var c=client();if(c)c.rpc("my_home").then(function(r){if(r&&r.data&&r.data.label){home.label=r.data.label;who.textContent=r.data.label}},function(){})},1500);
   paint();new MutationObserver(paint).observe(document.body,{attributes:true,attributeFilter:["class"]});
   // "+ New lead" lives in the side menu on wide screens and back in the top bar on narrow ones.
   var nb=document.getElementById("newBtn"),wrap=top.querySelector(".wrap")||top,mq=window.matchMedia("(min-width:941px)");
@@ -51,7 +53,7 @@
   function open(){
     back=document.activeElement;var em=home.email||"";
     document.body.insertAdjacentHTML("beforeend",'<div class="tw-scrim" id="twSet"><div class="tw-panel" role="dialog" aria-modal="true" aria-label="Settings"><header><h2>Settings</h2><button class="tw-b" type="button" data-tw="close">Close</button></header><div class="bd">'
-      +'<section><h3>Account</h3><p><b>'+E(em)+'</b><br>'+E(home.label||"")+' \u00b7 '+E(bizName())+'</p></section>'
+      +'<section><h3>Account</h3><p><b>'+E(em)+'</b><br>'+E(home.label||who.textContent||"")+' \u00b7 '+E(bizName())+'</p></section>'
       +'<form id="twPw" style="display:grid;gap:12px"><label>New password<input id="twNp" type="password" autocomplete="new-password" minlength="8" required></label><div><button class="tw-b">Change password</button></div><p class="tw-msg" id="twMsg" role="status"></p></form>'
       +'<section><button class="tw-b" type="button" data-tw="out">Sign out</button></section>'
       +'</div></div></div>');
