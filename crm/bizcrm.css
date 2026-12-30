@@ -107,13 +107,15 @@ fieldset{border:0;padding:0;min-width:0}legend{font-weight:600;font-size:15px;pa
 @media(max-width:1000px){
   .pick{display:flex}.board{grid-template-columns:1fr;overflow:visible}.board .col:not(.on){display:none}
 }
-@media(max-width:760px){
+@media(max-width:940px){
   .top{border-bottom:0}.top .in{flex-wrap:wrap;gap:0 12px;padding:0 16px}.mark{padding:14px 0 10px;font-size:19px;flex:1}
   .nav{order:3;width:calc(100% + 32px);margin:0 -16px;padding:8px 16px 10px;border-bottom:2px solid var(--ink)}.nav button{flex:1;padding:0 6px}
+  .top .btn.new .long,.top .r>#switch{display:none}.menu .sw{display:inline-flex!important}
+}
+@media(max-width:760px){
   main{padding:18px 16px 60px}.pick{margin:0 -16px;padding:2px 16px}
   .stats{grid-template-columns:1fr 1fr;gap:14px 16px}.stats b{font-size:32px}.bar h1{font-size:36px}
   .row{grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}.row.head{display:none}.row>span:nth-child(3),.row>span:nth-child(4){grid-column:1/-1}
   .row>.n{grid-column:2;grid-row:1}
-  .top .btn.new .long,.top .r>#switch{display:none}.menu .sw{display:inline-flex!important}
   .sheet header,.sheet .body,.sheet footer{padding-inline:16px}
 }
