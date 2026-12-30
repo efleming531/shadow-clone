@@ -133,7 +133,7 @@
     G.nodes.forEach(function(n){n.adj.forEach(function(a){if(a.id<n.id||n.type==="root"||a.type==="root")return;var on=cur&&(n===cur||a===cur);x.globalAlpha=any?(on?.9:.05):(n.type==="lead"||a.type==="lead"?.16:.28)*Math.min(depth(n),depth(a));x.lineWidth=on?2.6:1.7;x.beginPath();x.moveTo(n.sx,n.sy);x.lineTo(a.sx,a.sy);x.stroke()})});
     G.nodes.slice().sort(function(a,b){return b.sz-a.sz}).forEach(function(n){
       var r=Math.max(2.8,n.r*n.ss*1.55),a=(any&&!hl[n.id]?.16:1)*depth(n);x.globalAlpha=a;
-      if(n.type==="root"){twLogo(x,n.sx,n.sy,r*1.5,calm()?0:Date.now()/1000*.6,a,1)}
+      if(n.type==="root"){twLogo(x,n.sx,n.sy,r*1.5,-(G.yaw*2+(calm()?0:Date.now()/1000*.35)),a,1)}
       else if(n.type==="lead"){x.fillStyle="#fff";x.strokeStyle="#000";x.lineWidth=Math.max(1.2,r*.36);x.beginPath();x.arc(n.sx,n.sy,r,0,6.2832);x.fill();x.stroke()}
       else{x.fillStyle="#000";x.beginPath();x.arc(n.sx,n.sy,r,0,6.2832);x.fill();if(n.type!=="val"){x.globalAlpha=a*.5;x.lineWidth=1;x.strokeStyle="#000";x.beginPath();x.arc(n.sx,n.sy,r+4,0,6.2832);x.stroke()}}
       if(G.sel===n.id||G.hov===n.id){x.globalAlpha=1;x.strokeStyle="#000";x.lineWidth=1.5;x.beginPath();x.arc(n.sx,n.sy,(n.type==="root"?r*1.5:r)+7,0,6.2832);x.stroke()}});
