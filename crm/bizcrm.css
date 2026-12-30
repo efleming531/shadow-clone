@@ -104,20 +104,18 @@ fieldset{border:0;padding:0;min-width:0}legend{font-weight:600;font-size:15px;pa
 #toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 22px;border-radius:999px;font-weight:600;z-index:40;max-width:calc(100vw - 32px)}
 .boot{display:grid;place-items:center;min-height:60vh;color:var(--soft)}
 
-.gwrap{position:relative;background:#000;border-radius:20px;overflow:hidden;color:#fff}
+.gwrap{position:relative;background:#fff;border:2px solid var(--ink);border-radius:20px;overflow:hidden}
 #gc{display:block;width:100%;height:72vh;min-height:420px;touch-action:none;cursor:grab;outline:0;-webkit-user-select:none;user-select:none}
-#gc:focus-visible{box-shadow:inset 0 0 0 3px #fff}
+#gc:focus-visible{box-shadow:inset 0 0 0 3px var(--ink)}
 .gctl{position:absolute;top:12px;left:12px;display:flex;gap:6px}
-.gctl button,.gleg button,.gk button{border:1.5px solid #8a8a8a;background:#000;color:#fff;border-radius:999px;min-height:40px;padding:0 14px;font-weight:600;font-size:15px}
-.gctl button:hover,.gleg button:hover,.gk button:hover{background:#fff;color:#000;border-color:#fff}
-.gwrap :focus-visible{outline-color:#fff}
+.gctl button,.gleg button{border:2px solid var(--ink);background:#fff;color:var(--ink);border-radius:999px;min-height:40px;padding:0 14px;font-weight:600;font-size:15px}
+.gctl button:hover,.gleg button:hover{background:var(--ink);color:#fff}
 .gleg{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap}
-.gleg span{color:#b5b5b5;font-weight:500}.gleg button:hover span{color:#000}
-.gpop{position:absolute;top:12px;right:12px;bottom:12px;width:min(320px,calc(100% - 24px));background:#fff;color:#000;border-radius:16px;padding:18px;display:grid;gap:10px;align-content:start;overflow-y:auto}
+.gleg span{color:var(--soft);font-weight:500}.gleg button:hover span{color:#fff}
+.gpop{position:absolute;top:12px;right:12px;bottom:12px;width:min(320px,calc(100% - 24px));background:#fff;color:#000;border:2px solid var(--ink);border-radius:16px;padding:18px;display:grid;gap:10px;align-content:start;overflow-y:auto}
 .gpop h3{font-size:24px;padding-right:40px;overflow-wrap:anywhere}.gpop p{color:var(--soft)}
 .gpop .gx{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;background:none;font-size:26px;line-height:1;border-radius:999px}.gpop .gx:hover{background:var(--fill)}
-.gpop :focus-visible{outline-color:#000}
-.gk{display:flex;flex-wrap:wrap;gap:6px}.gk button{background:#fff;color:#000;border-color:var(--line);min-height:36px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gk{display:flex;flex-wrap:wrap;gap:6px}.gk button{background:#fff;color:#000;border:1.5px solid var(--line);border-radius:999px;padding:0 14px;font-size:15px;min-height:36px;font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .gk button:hover{background:#000;color:#fff;border-color:#000}.gk span{color:var(--soft);align-self:center}
 .hintp{color:var(--soft);font-size:15px;max-width:70ch}
 .trow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;gap:14px;align-items:center;border-bottom:1px solid var(--hair);padding:13px 6px}

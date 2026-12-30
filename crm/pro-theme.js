@@ -3,7 +3,7 @@
    Yuzu: cool white and gray with navy and gold (the cream fills are gone). Wisely keeps its teal. Everything: tight corners,
    underlined page tabs, one joined KPI strip, tighter cards and tables, no glows, one typeface (Geist).
    Twister section (body.biz-vault): white with black type in Gabarito and round buttons, the same look as the client CRM (crm.html).
-   Its 3D graph keeps a black panel. (It was black all over until Dec 30 2026; Eric asked for the white.)
+   Its 3D graph is white too. (The section was black all over until Dec 30 2026; Eric asked for the white.)
    Corners: every "border-radius" over 6px in the CRM's styles becomes min(var(--rmax),...), so --rmax sets them all.
    To go back to the old look, take this file out of the list in crm-41.js. */
 (function(){
@@ -101,11 +101,17 @@
   ${V} .forge-sw{border:2px solid #000;border-radius:999px;background:#fff;color:#000;font-weight:600;padding:9px 16px;width:calc(100% - 36px)}
   ${V} .forge-sw i{background:#000!important}
   ${V} :focus-visible{outline:3px solid #000}
-  /* The 3D graph keeps its black panel with white dots (same as the graph in the client CRM); its own buttons stay light on dark. */
-  ${V} .fv-gwrap{border:0;border-radius:20px}
-  ${V} .fv-gwrap .fv-gctl .btn{background:#000;color:#fff;border:1.5px solid #8a8a8a}
-  ${V} .fv-gwrap .fv-gctl .btn:hover{background:#fff;color:#000;border-color:#fff}
-  ${V} .fv-gwrap :focus-visible{outline-color:#fff}
+  /* The 3D graph: white canvas, black ink (drawn by forge-vault.js through forge-vault-p.js). These are the pieces around it. */
+  ${V} .fv-gwrap{border:2px solid #000;border-radius:20px;background:#fff}
+  ${V} #fvC:focus-visible{box-shadow:inset 0 0 0 3px #000}
+  ${V} .fv-gctl .btn{background:#fff;color:#000;border:2px solid #000;backdrop-filter:none}
+  ${V} .fv-gctl .btn:hover{background:#000;color:#fff}
+  ${V} .fv-leg button{background:#fff;color:#000;border:2px solid #000;font:600 14px/1 "Gabarito",system-ui,sans-serif;letter-spacing:0;text-transform:none;padding:9px 13px;backdrop-filter:none}
+  ${V} .fv-leg button:hover{background:#000;color:#fff}
+  ${V} .fv-leg i{display:none}${V} .fv-leg .n{color:inherit;opacity:.65}
+  ${V} .fv-pop{background:#fff;color:#000;border:2px solid #000;box-shadow:none;backdrop-filter:none}
+  ${V} .fv-x{background:#fff;color:#000;border:2px solid #000}
+  ${V} .fv-x:hover{background:#000;color:#fff}
   #tw,#twGo,#tw button,#tw input,#tw select{font-family:"Gabarito",system-ui,sans-serif!important}
   `;
   var st=document.createElement("style");st.id="proTheme";st.textContent=css;h.appendChild(st);
