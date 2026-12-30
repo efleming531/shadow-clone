@@ -2,7 +2,8 @@
    The sharper, more serious look for the whole CRM. Loads last, over yuzu-theme.js and forge-theme.js, and changes looks only.
    Yuzu: cool white and gray with navy and gold (the cream fills are gone). Wisely keeps its teal. Everything: tight corners,
    underlined page tabs, one joined KPI strip, tighter cards and tables, no glows, one typeface (Geist).
-   Twister section (body.biz-vault): black and white in Gabarito with round buttons, like gettwisterai.com.
+   Twister section (body.biz-vault): white with black type in Gabarito and round buttons, the same look as the client CRM (crm.html).
+   Its 3D graph keeps a black panel. (It was black all over until Dec 30 2026; Eric asked for the white.)
    Corners: every "border-radius" over 6px in the CRM's styles becomes min(var(--rmax),...), so --rmax sets them all.
    To go back to the old look, take this file out of the list in crm-41.js. */
 (function(){
@@ -78,23 +79,33 @@
   ${B} .side .tabs button[aria-pressed=true]{font-weight:600}
   ${B} .forge-sw{padding:8px 10px;font-size:13px;font-weight:600;width:calc(100% - 22px)}
 
-  ${V}{--night:#000;--panel:#0B0B0B;--raise:#161616;--line:#333;--ink:#fff;--mute:#B5B5B5;--faint:#8A8A8A;--glow:#fff;--glow-deep:#fff;--glow-soft:#1E1E1E;--display:"Gabarito",system-ui,sans-serif;--body:"Gabarito",system-ui,sans-serif;font-size:16px}
-  html:has(${V}){background:#000}
-  ${V} header.top{background:#000;border-bottom:0}
-  ${V} .side{background:#000;border-right-color:#262626}
-  ${V} .btn,${V} .pill{border:2px solid #fff;border-radius:999px;background:#000;color:#fff;font-weight:600}
-  ${V} .btn:hover,${V} .pill:hover{background:#1E1E1E}
-  ${V} .btn.primary,${V} button.primary,${V} .pill[aria-pressed=true]{background:#fff!important;color:#000!important;border-color:#fff!important;box-shadow:none!important}
-  ${V} .side .tabs button{border-radius:999px;padding:10px 16px;font-size:16px;font-weight:600}
-  ${V} .side .tabs button[aria-pressed=true]{background:#fff!important;color:#000!important}
-  ${V} .wz-hd h2{font-weight:800;font-size:34px;letter-spacing:-.035em;line-height:1}
+  ${V}{--night:#fff;--panel:#fff;--raise:#F3F3F3;--line:#D9D9D9;--ink:#000;--mute:#595959;--faint:#767676;--glow:#000;--glow-deep:#000;--glow-soft:#F3F3F3;--display:"Gabarito",system-ui,sans-serif;--body:"Gabarito",system-ui,sans-serif;font-size:16px;background:#fff;color:#000}
+  html:has(${V}){background:#fff}
+  ${V} header.top{background:#fff!important;border-bottom:2px solid #000}
+  ${V} .side{background:#fff;border-right-color:#D9D9D9}
+  ${V} .btn,${V} .pill{border:2px solid #000;border-radius:999px;background:#fff;color:#000;font-weight:600}
+  ${V} .btn:hover,${V} .pill:hover{background:#000;color:#fff}
+  ${V} .btn.primary,${V} button.primary,${V} .pill[aria-pressed=true]{background:#000!important;color:#fff!important;border-color:#000!important;box-shadow:none!important}
+  ${V} .pill .n{color:inherit!important;opacity:.7}
+  ${V} .side .tabs button{border-radius:999px;padding:10px 16px;font-size:16px;font-weight:600;color:#000}
+  ${V} .side .tabs button[aria-pressed=true]{background:#000!important;color:#fff!important}
+  ${V} .wz-hd h2{font-weight:800;font-size:34px;letter-spacing:-.035em;line-height:1;color:#000}
   ${V} .wz-hd p{font-size:16px}
-  ${V} .fv-brand{font:700 22px/1 "Gabarito",system-ui,sans-serif!important;letter-spacing:-.02em}
+  ${V} .wz-card{background:#fff;border-color:#D9D9D9}
+  ${V} input,${V} select,${V} textarea{background:#fff!important;color:#000!important;border-color:#767676!important}
+  ${V} input::placeholder,${V} textarea::placeholder{color:#595959;opacity:1}
+  ${V} .menuBtn{color:#000}
+  ${V} .fv-brand{font:700 22px/1 "Gabarito",system-ui,sans-serif!important;letter-spacing:-.02em;color:#000!important}
   ${V} .fv-brand i{display:none}
-  ${V} .fv-brand::before{content:"";width:27px;height:30px;margin-right:2px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='250 334 700 766'%3E%3Cg fill='%23fff'%3E%3Cpath d='M310 862 272 1096 516 1010Z'/%3E%3Ccircle cx='600.5' cy='677.5' r='343.5'/%3E%3C/g%3E%3Cpath fill='none' stroke='%23000' stroke-width='49' stroke-linecap='round' d='M421 678A179.5 179.5 0 0 0 780 678A134.5 134.5 0 0 0 511 678A89.5 89.5 0 0 0 690 678A44.75 44.75 0 0 0 600.5 678'/%3E%3C/svg%3E") center/contain no-repeat}
-  ${V} .forge-sw{border:2px solid #fff;border-radius:999px;background:#000;font-weight:600;padding:9px 16px;width:calc(100% - 36px)}
-  ${V} .forge-sw i{background:#fff!important}
-  ${V} :focus-visible{outline:3px solid #fff}
+  ${V} .fv-brand::before{content:"";width:27px;height:30px;margin-right:2px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='250 334 700 766'%3E%3Cg fill='%23000'%3E%3Cpath d='M310 862 272 1096 516 1010Z'/%3E%3Ccircle cx='600.5' cy='677.5' r='343.5'/%3E%3C/g%3E%3Cpath fill='none' stroke='%23fff' stroke-width='49' stroke-linecap='round' d='M421 678A179.5 179.5 0 0 0 780 678A134.5 134.5 0 0 0 511 678A89.5 89.5 0 0 0 690 678A44.75 44.75 0 0 0 600.5 678'/%3E%3C/svg%3E") center/contain no-repeat}
+  ${V} .forge-sw{border:2px solid #000;border-radius:999px;background:#fff;color:#000;font-weight:600;padding:9px 16px;width:calc(100% - 36px)}
+  ${V} .forge-sw i{background:#000!important}
+  ${V} :focus-visible{outline:3px solid #000}
+  /* The 3D graph keeps its black panel with white dots (same as the graph in the client CRM); its own buttons stay light on dark. */
+  ${V} .fv-gwrap{border:0;border-radius:20px}
+  ${V} .fv-gwrap .fv-gctl .btn{background:#000;color:#fff;border:1.5px solid #8a8a8a}
+  ${V} .fv-gwrap .fv-gctl .btn:hover{background:#fff;color:#000;border-color:#fff}
+  ${V} .fv-gwrap :focus-visible{outline-color:#fff}
   #tw,#twGo,#tw button,#tw input,#tw select{font-family:"Gabarito",system-ui,sans-serif!important}
   `;
   var st=document.createElement("style");st.id="proTheme";st.textContent=css;h.appendChild(st);
