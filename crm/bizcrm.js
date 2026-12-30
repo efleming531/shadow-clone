@@ -1,5 +1,5 @@
 /* ---------- bizcrm.js: the Twister CRM for client businesses (Dec 30 2026) ----------
-   Page: crm.html. Pipeline, Schedule, Customers, Knowledge graph and Team. Leads come from one table (biz_leads), fenced per business by the database.
+   Page: crm.html. Pipeline, Schedule, Customers, Knowledge graph, Team and Settings, with the tabs down the left side. Leads come from one table (biz_leads), fenced per business by the database.
    One build for every client: the business name, services, areas, lead sources and field names come from that business's
    row in "businesses" (settings). Motion Mobile Detailing is the first. None of the Yuzu CRM's code runs here.
    Omni Admins open a business with crm.html?b=<id>; everyone else gets their own.
@@ -61,11 +61,11 @@
   function draw(quiet){
     document.querySelectorAll(".nav button").forEach(function(b){if(b.dataset.view===S.view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
     var m=$("#app"),ae=document.activeElement,f=ae&&ae.id==="q";
-    if(quiet&&S.view==="team"&&ae&&m.contains(ae)&&ae.matches("input,select"))return;
+    if(quiet&&(S.view==="team"||S.view==="settings")&&ae&&m.contains(ae)&&ae.matches("input,select"))return;
     var pos=f?ae.selectionStart:0;
     if(!S.rows){m.innerHTML='<div class="boot">'+(S.err?'<div class="empty"><h2>Couldn\'t load your leads</h2><p>'+E(S.err)+'</p><button class="btn" type="button" data-retry>Try again</button></div>':"Loading")+'</div>';return}
-    m.innerHTML=S.view==="sched"?sched():S.view==="cust"?cust():S.view==="graph"?graph():S.view==="team"?team():pipe();
-    if(S.view==="graph")gKick();
+    m.innerHTML=S.view==="sched"?sched():S.view==="cust"?cust():S.view==="graph"?graph():S.view==="team"?team():S.view==="settings"?settings():pipe();
+    if(S.view==="graph"&&$("#gc"))gKick();
     if(f){var q=$("#q");if(q){q.focus();q.setSelectionRange(pos,pos)}}
   }
 
@@ -81,11 +81,12 @@
   function gBuild(){
     var nodes=[],by={},add=function(id,type,label,r){var n={id:id,type:type,label:label,r:r,adj:[],x:0,y:0,z:0};nodes.push(n);by[id]=n;return n},tie=function(a,b){a.adj.push(b);b.adj.push(a)};
     var root=add("root","root",S.name||"Business",12),uniq=function(a){return Array.from(new Set(a.filter(Boolean)))},R=S.rows||[];
-    var cats=[["stage","Pipeline",STAGES.map(function(s){return s[1]}).concat(R.some(function(r){return r.stage==="lost"})?["Lost"]:[])],
-      ["serv","Services",uniq(SERV.concat.apply(SERV,R.map(function(r){return r.services||[]})))],
-      ["area","Areas",uniq(AREAS.concat(R.map(function(r){return r.area})))],
-      ["src","Lead sources",uniq(SRC.concat(R.map(function(r){return r.source})))],
-      ["team","Team",uniq((S.team||[]).map(function(m){return m.name||m.email}).concat(R.map(function(r){return r.worker})))]].filter(function(c){return c[2].length});
+    // Only real data goes on the graph: a stage, service, area, source or person shows up once a lead uses it.
+    var cats=[["stage","Pipeline",uniq(STAGES.map(function(s){return s[1]}).concat(["Lost"]).filter(function(n){return R.some(function(r){return SN[r.stage]===n})}))],
+      ["serv","Services",uniq([].concat.apply([],R.map(function(r){return r.services||[]})))],
+      ["area","Areas",uniq(R.map(function(r){return r.area}))],
+      ["src","Lead sources",uniq(R.map(function(r){return r.source}))],
+      ["team","Team",uniq(R.map(function(r){return r.worker}))]].filter(function(c){return c[2].length});
     cats.forEach(function(c,i){
       var sp=spir(cats.length>1?i/(cats.length-1):0),sm=Math.hypot(sp[0],sp[2])||1,d=[sp[0]/sm,0,sp[2]/sm],h=add("c:"+c[0],"cat",c[1],7);h.x=sp[0];h.y=0;h.z=sp[2];tie(root,h);
       var R2=64+c[2].length*4.5;
@@ -107,11 +108,12 @@
       +(kids.length?'<div class="gk">'+kids.slice(0,40).map(function(k){return '<button type="button" data-gn="'+E(k.id)+'">'+E(k.label)+'</button>'}).join("")+(kids.length>40?'<span>'+(kids.length-40)+' more</span>':"")+'</div>':(n.type==="val"?'<p class="gs">No leads here yet.</p>':""))+'</div>';
   }
   function graph(){
+    if(!(S.rows||[]).length)return '<div class="bar"><h1>Knowledge graph</h1></div><div class="empty"><h2>Nothing to map yet</h2><p>Your leads show up here as you add them, each tied to its stage, services, area, source and who it\u2019s assigned to.</p></div>';
     gBuild();
     return '<div class="bar"><h1>Knowledge graph</h1></div><div class="gwrap"><canvas id="gc" tabindex="0" role="img" aria-label="3D map of '+E(S.name)+': pipeline, services, areas, lead sources, team and every lead. Use the buttons below it to open any part."></canvas>'
       +'<div class="gctl"><button type="button" data-gz="in" aria-label="Zoom in">+</button><button type="button" data-gz="out" aria-label="Zoom out">\u2212</button><button type="button" data-gz="fit">Reset</button></div>'
       +(G.sel?"":'<div class="gleg">'+G.by.root.adj.map(function(c){return '<button type="button" data-gn="'+E(c.id)+'">'+E(c.label)+' <span>'+(c.adj.length-1)+'</span></button>'}).join("")+'</div>')+gPanel()+'</div>'
-      +'<p class="hintp">'+((S.rows||[]).length?"":"Leads appear here as you add them, each tied to its stage, services, area, source and who it\u2019s assigned to. ")+'Drag to spin it, scroll or pinch to zoom, tap a dot to see what it connects to.</p>';
+      +'<p class="hintp">Drag to spin it, scroll or pinch to zoom, tap a dot to see what it connects to.</p>';
   }
   function gFit(c){return Math.max(.1,Math.min(c.clientWidth,c.clientHeight)/(2*(G.R+60))*(c.clientWidth>=760?1.45:1.2))}
   function gProj(c){
@@ -196,6 +198,34 @@
       :'<p class="hintp">Only your admin can add or remove people.</p>');
   }
 
+  /* ---- Settings (Dec 30 2026): the gear at the bottom of the side menu. Two tabs so far.
+     Connector: a private, read-only link that lets this person's Claude see this one business's CRM (edge function "twister-mcp").
+     The link is shown once when it's made; after that only "on since..." shows, with Make a new link and Turn off.
+     Account: who is signed in, change password, sign out. ---- */
+  var ST={tab:"conn",c:null,link:"",busy:false};
+  var MCP=C.supabaseUrl+"/functions/v1/twister-mcp?key=";
+  async function loadConn(){var r=await db.rpc("biz_connector_status",{b:S.biz});ST.c=r.error?{err:true}:r.data;if(S.view==="settings")draw(true)}
+  function settings(){
+    var tabs='<div class="pick stabs" role="group" aria-label="Settings"><button type="button" data-stab="conn" aria-pressed="'+(ST.tab==="conn")+'">Connector</button><button type="button" data-stab="acct" aria-pressed="'+(ST.tab==="acct")+'">Account</button></div>',body;
+    if(ST.tab==="acct")body='<section class="tadd"><h2>Account</h2><p>'+E(S.email)+'<br><span class="hintp">'+E(S.home.label)+' \u00b7 '+E(S.name)+'</span></p><form id="pf" class="g" style="max-width:420px;grid-template-columns:1fr"><label class="f">New password<input id="np" type="password" autocomplete="new-password" minlength="8"></label><div><button class="btn line">Change password</button></div></form><div><button class="btn line" type="button" id="out">Sign out</button></div></section>';
+    else{var c=ST.c,dt=function(t){return when(t,{month:"short",day:"numeric",year:"numeric"})};
+      body='<section class="tadd"><h2>Claude connector</h2><p class="hintp">Connect Claude to '+E(S.name)+' and ask it about your leads, pipeline, schedule and customers. It can only read. It can\u2019t add, change or delete anything, and it only ever sees '+E(S.name)+'.</p>'
+        +(!c?'<p class="hintp">Loading</p>':c.err?'<p class="warn">Couldn\u2019t load the connector. Check your connection.</p><div><button class="btn line" type="button" data-conn="load">Try again</button></div>'
+        :ST.link?'<div class="warn"><b>Your connector link</b><p class="hintp" style="margin:4px 0 10px">Copy it now. For safety it\u2019s only shown this once.</p><input class="clink" id="clink" readonly value="'+E(ST.link)+'" aria-label="Connector link"><div class="act" style="margin-top:12px"><button class="btn" type="button" data-conn="copy">Copy link</button><button class="btn line" type="button" data-conn="done">Done</button></div></div>'
+          +'<ol class="steps-l"><li>In Claude, open Settings, then Connectors.</li><li>Choose Add custom connector.</li><li>Name it Twister CRM, paste the link, and add it.</li><li>In a chat, ask something like \u201cWhat\u2019s on my schedule this week?\u201d</li></ol><p class="hintp">Treat the link like a password: anyone who has it can read this CRM. If it ever gets out, press Make a new link and the old one stops working.</p>'
+        :c.on?'<p><b>Connector is on.</b> <span class="hintp">Link made '+E(dt(c.created_at))+'. '+(c.last_used_at?"Last used "+E(dt(c.last_used_at))+".":"Not used yet.")+'</span></p><div class="act"><button class="btn line" type="button" data-conn="make">Make a new link</button><button class="btn bad" type="button" data-conn="off">Turn off</button></div><p class="hintp">Making a new link turns the old one off.</p>'
+        :'<div><button class="btn" type="button" data-conn="make">Get my connector link</button></div>')+'</section>'}
+    return '<div class="bar"><h1>Settings</h1></div>'+tabs+body;
+  }
+  async function connDo(k){
+    if(k==="load"){ST.c=null;draw();return loadConn()}
+    if(k==="done"){ST.link="";draw();return loadConn()}
+    if(k==="copy"){var el=$("#clink");try{await navigator.clipboard.writeText(ST.link);toast("Link copied")}catch(e){el.focus();el.select();toast("Press Cmd+C or Ctrl+C to copy")}return}
+    if(ST.busy)return;
+    if(k==="make"){if(ST.c&&ST.c.on&&!confirm("Make a new link? The old one stops working right away."))return;ST.busy=true;var r=await db.rpc("biz_connector_create",{b:S.biz});ST.busy=false;if(r.error||!r.data)return toast("Couldn\u2019t make the link. Try again.");ST.link=MCP+r.data;ST.c={on:true,created_at:new Date().toISOString()};draw()}
+    if(k==="off"){if(!confirm("Turn the connector off? Claude will stop being able to read this CRM."))return;ST.busy=true;var x=await db.rpc("biz_connector_off",{b:S.biz});ST.busy=false;if(x.error)return toast("Couldn\u2019t turn it off. Try again.");ST.link="";toast("Connector turned off");loadConn()}
+  }
+
   /* ---- Data ---- */
   async function load(){
     var r=await db.from("biz_leads").select("*").eq("business",S.biz).order("created_at",{ascending:false}).limit(5000);
@@ -252,7 +282,9 @@
     var ac=$(".acct");if(ac&&ac.open&&!t.closest(".acct"))ac.open=false;
     if(t.classList.contains("scrim")){close();return}
     if(!b)return;var d=b.dataset;
-    if(d.view){S.view=d.view;S.q="";T.pw=null;draw();window.scrollTo(0,0);if(d.view==="team")loadTeam()}
+    if(d.view){S.view=d.view;S.q="";T.pw=null;draw();window.scrollTo(0,0);if(d.view==="team")loadTeam();if(d.view==="settings"){ST.link="";loadConn()}}
+    else if(d.stab){ST.tab=d.stab;draw()}
+    else if(d.conn)connDo(d.conn);
     else if(d.gn)gSel(d.gn);
     else if("gclose" in d)gSel(null);
     else if(d.gz){var gc=$("#gc"),fz=gFit(gc);G.zoom=d.gz==="fit"?fz:Math.max(fz*.4,Math.min(fz*10,G.zoom*(d.gz==="in"?1.3:1/1.3)));if(d.gz==="fit"){G.yaw=.6;G.pitch=.36;gSel(null)}G.idle=Date.now()}
@@ -303,7 +335,7 @@
     document.title=bz.data.name+" \u00b7 Twister";$("#bn").textContent=bz.data.name;S.name=bz.data.name;S.short=bz.data.short||bz.data.name;
     S.home=h.data;S.email=s.user.email;
     $("#who").innerHTML=E(h.data.label);
-    $("#menu").innerHTML='<p>'+E(s.user.email)+'<br>'+E(h.data.label)+'</p>'+(h.data.home==="all"?'<button class="btn line sw" type="button" data-switch>Switch business</button>':'')+'<form id="pf" style="display:grid;gap:8px"><label class="f">New password<input id="np" type="password" autocomplete="new-password"></label><button class="btn line">Change password</button></form><button class="btn line" type="button" id="out">Sign out</button>';
+    $("#menu").innerHTML='<p>'+E(s.user.email)+'<br>'+E(h.data.label)+'</p>'+(h.data.home==="all"?'<button class="btn line sw" type="button" data-switch>Switch business</button>':'')+'<button class="btn line" type="button" data-view="settings">Settings</button><button class="btn line" type="button" id="out">Sign out</button>';
     if(h.data.home==="all")$("#switch").hidden=false;
     $("#hdr").hidden=false;await load();loadTeam();
     var tm;db.channel("biz-"+S.biz).on("postgres_changes",{event:"*",schema:"public",table:"biz_leads",filter:"business=eq."+S.biz},function(){clearTimeout(tm);tm=setTimeout(load,400)}).subscribe();
