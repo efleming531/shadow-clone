@@ -41,6 +41,7 @@
     s.innerHTML=h;
     Object.keys(keep).forEach(function(id){var n=document.getElementById(id);if(n)n.value=keep[id]});if(fid){var n=document.getElementById(fid);if(n)n.focus()}
   }
+  if(typeof renderAll==="function"){var _ra=renderAll;renderAll=function(){if(view==="logins")return;return _ra.apply(this,arguments)}}
   var _sv=setView;
   setView=function(v){
     _sv(v);
