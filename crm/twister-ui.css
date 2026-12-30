@@ -1,0 +1,47 @@
+/* ---------- twister-ui.css: the one shared look for every Twister CRM page (Dec 30 2026) ----------
+   Loaded by BOTH the client CRM (crm.html, with bizcrm.css) and the main CRM (index.html, through twister-shell.js).
+   What lives here is shared on purpose: change it once and every account changes.
+     1. Tokens: colors, typeface, side-menu width.
+     2. The side menu shell on wide screens: brand at the top, New button, page tabs, then Settings, who is signed in, and Switch at the bottom.
+   The two pages have different markup, so each rule lists both: "#hdr ..." is the client CRM, "#side ..." is the main CRM.
+   Page contents (boards, tables, sheets) are still styled by bizcrm.css and pro-theme.js. */
+:root{--ink:#000;--bg:#fff;--soft:#595959;--line:#767676;--hair:#D9D9D9;--fill:#F3F3F3;--bad:#b3001b;--body:Gabarito,system-ui,sans-serif;--side-w:236px}
+
+@media(min-width:941px){
+  body{padding-left:var(--side-w)!important}
+  #hdr,#side{position:fixed!important;left:0;top:0;bottom:0;right:auto;width:var(--side-w)!important;height:auto;background:#fff!important;border:0!important;border-right:2px solid #000!important;padding:0!important;transform:none!important;box-shadow:none!important;z-index:16}
+  #hdr .in,#side{display:flex!important;flex-direction:column;align-items:stretch;gap:14px;min-height:0;overflow-y:auto}
+  #hdr .in{height:100%;padding:20px 14px 16px;max-width:none;margin:0}
+  #side{padding:20px 14px 16px!important}
+
+  /* brand */
+  #hdr .mark,#side .tw-brand{order:0;display:flex;align-items:flex-start;gap:10px;padding:0 6px 6px;font:700 19px/1.15 var(--body);letter-spacing:-.02em;color:#000;white-space:normal;min-width:0}
+  #hdr .mark svg,#side .tw-brand svg{width:30px;height:33px;flex:none;display:block}
+  #hdr .mark span{overflow:visible}
+
+  /* New button */
+  #hdr .btn.new,#side #newBtn{order:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:0 19px;border:2px solid #000!important;border-radius:999px!important;background:#000!important;color:#fff!important;font:700 16px/1 var(--body);white-space:nowrap;width:auto}
+  #hdr .btn.new:hover,#side #newBtn:hover{background:#2b2b2b!important}
+  #side #newBtn *{color:#fff!important}
+
+  /* page tabs */
+  #hdr .nav,#side .tabs{order:2;display:flex;flex-direction:column;gap:4px;flex:1 1 auto;margin:0;padding:0;border:0;width:auto;overflow:visible}
+  #hdr .nav button,#side .tabs button,#side .tw-set{display:flex;align-items:center;gap:8px;width:100%;text-align:left;min-height:44px;padding:0 16px;background:none;border:2px solid transparent;border-radius:999px!important;font:600 17px/1.1 var(--body);letter-spacing:0;color:#000;cursor:pointer;flex:none}
+  #hdr .nav button:hover,#side .tabs button:hover,#side .tw-set:hover{border-color:#000;background:none}
+  #hdr .nav button[aria-current=page],#side .tabs button[aria-pressed=true],#side .tw-set[aria-pressed=true]{background:#000!important;color:#fff!important;border-color:#000!important}
+  #side .tabs button>svg{display:none}
+
+  /* bottom: Settings, who, Switch */
+  #hdr .nav .gear{margin-top:auto}
+  #side .tw-set{order:3}
+  #hdr .nav .gear svg,#side .tw-set svg{width:18px;height:18px;flex:none;display:block}
+  #hdr .acct,#side .tw-who{order:4;border-top:1px solid var(--hair);padding-top:8px}
+  #hdr .acct summary,#side .tw-who{color:var(--soft);font:600 16px/1.3 var(--body)}
+  #hdr .acct summary{padding:8px 6px}
+  #side .tw-who{padding:16px 6px 4px;overflow-wrap:anywhere}
+  #hdr .acct .menu{top:auto;bottom:calc(100% + 8px);left:0;right:auto;width:206px}
+  #hdr #switch,#side .forge-sw{order:5;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;width:100%!important;margin:0;padding:0 16px!important;border:2px solid #000!important;border-radius:999px!important;background:#fff!important;color:#000!important;font:600 16px/1 var(--body)}
+  #hdr #switch:hover,#side .forge-sw:hover{background:#000!important;color:#fff!important}
+  #hdr #switch[hidden]{display:none!important}
+  #hdr .r{display:contents}
+}

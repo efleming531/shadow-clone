@@ -1,5 +1,5 @@
 /* crm.html: the Twister CRM for client businesses. Same look as gettwisterai.com: black, white, Gabarito, round buttons. */
-:root{--ink:#000;--bg:#fff;--soft:#595959;--line:#767676;--hair:#D9D9D9;--fill:#F3F3F3;--bad:#b3001b;--body:Gabarito,system-ui,sans-serif}
+/* Colors, typeface and the wide-screen side menu are in twister-ui.css (shared with the main CRM); crm.html loads it first. */
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html{background:var(--bg);-webkit-text-size-adjust:100%}
@@ -129,19 +129,9 @@ fieldset{border:0;padding:0;min-width:0}legend{font-weight:600;font-size:15px;pa
 .steps-l{padding-left:22px;display:grid;gap:6px;max-width:62ch}
 .nav .gear{display:inline-flex;align-items:center;gap:8px}.nav .gear svg{width:18px;height:18px;flex:none}
 
-/* Wide screens: the tabs live in a side menu, like the other CRMs. Settings (the gear) and the account sit at the bottom. */
+/* Wide screens: the side menu itself is in twister-ui.css. Only this page's board sizing is here. */
 @media(min-width:941px){
-  body{padding-left:236px}
-  .top{position:fixed;left:0;top:0;bottom:0;width:236px;border-bottom:0;border-right:2px solid var(--ink);padding-top:0}
-  .top .in{flex-direction:column;align-items:stretch;gap:14px;height:100%;padding:20px 14px 16px;min-height:0;overflow-y:auto}
-  .mark{white-space:normal;font-size:19px;line-height:1.15;padding:0 6px 6px;align-items:flex-start}.mark span{overflow:visible}
-  .nav{flex-direction:column;gap:4px;flex:1}
-  .nav button{text-align:left;min-height:44px;padding:0 16px;font-size:17px}
-  .nav .gear{margin-top:auto}
-  .top .r{margin-left:0;flex-direction:column;align-items:stretch;gap:8px;order:-1;display:contents}
-  .top .btn.new{order:1}.mark{order:0}.nav{order:2}.acct{order:3;border-top:1px solid var(--hair);padding-top:8px}#switch{order:4}
-  .acct summary{padding:8px 6px}
-  .acct .menu{top:auto;bottom:calc(100% + 8px);left:0;right:auto;width:206px}
+  .board{grid-template-columns:repeat(5,minmax(176px,1fr));gap:12px}
 }
 @media(max-width:1180px) and (min-width:941px){.pick{display:flex}.board{grid-template-columns:1fr;overflow:visible}.board .col:not(.on){display:none}}
 

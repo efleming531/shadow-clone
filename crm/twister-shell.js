@@ -1,0 +1,76 @@
+/* ---------- twister-shell.js (Dec 30 2026): gives the main CRM (Yuzu, Wisely, Twister, SolarWizard) the same shell as the client CRM ----------
+   The look itself is in twister-ui.css (shared with crm.html), loaded from the same folder as this file. This file only adapts the
+   main CRM's page to it, on wide screens:
+     - the side menu is always open (no pop-out), with the Twister logo and the business name at the top
+     - "+ New lead" moves from the top bar into the side menu, under the name; the old top bar empties out
+     - a Settings button (gear) and who is signed in sit at the bottom, above Switch (Switch only exists for Omni Admins)
+   Settings opens a small panel: account, change password, sign out. On phones and narrow windows the pop-out menu is unchanged.
+   Loads from crm-41.js after pro-theme.js. To remove: take it out of that list. */
+(function(){
+  if(window.__twShell)return;window.__twShell=1;
+  var side=document.getElementById("side"),top=document.querySelector("header.top");if(!side||!top)return;
+  var base=(document.currentScript&&document.currentScript.src||"").replace(/[^/]*$/,"");
+  var l=document.createElement("link");l.rel="stylesheet";l.href=base+"twister-ui.css";document.head.appendChild(l);
+  var E=function(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})};
+  var LOGO='<svg viewBox="250 334 700 766" aria-hidden="true"><path d="M310 862 272 1096 516 1010Z"/><circle cx="600.5" cy="677.5" r="343.5"/><path fill="none" stroke="#fff" stroke-width="49" stroke-linecap="round" d="M421 678A179.5 179.5 0 0 0 780 678A134.5 134.5 0 0 0 511 678A89.5 89.5 0 0 0 690 678A44.75 44.75 0 0 0 600.5 678"/></svg>';
+  var GEAR='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+  var home={};try{home=JSON.parse(sessionStorage.getItem("tw_home")||"{}")||{}}catch(e){}
+  var NAMES={yuzu:"Yuzu Lighting",wisely:"Wisely Water",forge:"Twister",solarwizard:"SolarWizard"};
+  var bizName=function(){var b=document.body.className;return /\bbiz-vault\b/.test(b)?NAMES.forge:/\bbiz-wisely\b/.test(b)?NAMES.wisely:/\bbiz-solar\b/.test(b)?NAMES.solarwizard:NAMES.yuzu};
+  document.head.insertAdjacentHTML("beforeend",'<style id="twShellCss">'
+   +'#side .tw-brand,#side .tw-set,#side .tw-who{display:none}'
+   +'@media(min-width:941px){'
+   +'#side .tw-brand,#side .tw-set{display:flex}#side .tw-who{display:block}'
+   +'#side .side-hd,#menuBtn,header.top .logo,header.top .sw-brand,header.top .fv-brand,header.top .wz-brand,header.top [data-pulse-top],.side-scrim,#sideScrim{display:none!important}'
+   +'header.top{position:static!important;background:none!important;border:0!important;min-height:0}header.top .wrap{padding-block:6px 0!important;min-height:0;justify-content:flex-end}'
+   +'#side .forge-sw i{display:none}#side .forge-sw span{display:none}#side .forge-sw small{font:inherit;color:inherit;opacity:1;letter-spacing:0;text-transform:none}#side .forge-sw small::after{content:" business"}'
+   +'}'
+   +'.tw-scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;justify-content:flex-end;font-family:Gabarito,system-ui,sans-serif}'
+   +'.tw-panel{width:min(520px,100%);height:100%;background:#fff;color:#000;display:flex;flex-direction:column;overflow:hidden}'
+   +'.tw-panel header{padding:20px 24px 14px;display:flex;align-items:center;gap:12px;border-bottom:2px solid #000}.tw-panel h2{font:800 32px/1.1 Gabarito,system-ui,sans-serif;letter-spacing:-.035em;margin:0}'
+   +'.tw-panel .bd{flex:1;overflow-y:auto;padding:20px 24px;display:grid;gap:18px;align-content:start}'
+   +'.tw-panel h3{font:800 22px/1 Gabarito,system-ui,sans-serif;letter-spacing:-.03em;margin:0 0 6px}.tw-panel p{margin:0;color:#595959;font-size:16px;overflow-wrap:anywhere}.tw-panel p b{color:#000}'
+   +'.tw-b{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:0 19px;border:2px solid #000;border-radius:999px;background:#fff;color:#000;font:600 16px/1 Gabarito,system-ui,sans-serif;cursor:pointer}.tw-b:hover,.tw-b.k{background:#000;color:#fff}.tw-b.k:hover{background:#2b2b2b}'
+   +'.tw-panel header .tw-b{margin-left:auto}'
+   +'.tw-panel label{display:grid;gap:2px;font:600 15px/1.4 Gabarito,system-ui,sans-serif;max-width:380px}.tw-panel input{width:100%;min-height:42px;padding:8px 0;border:0!important;border-bottom:2px solid #767676!important;border-radius:0!important;background:#fff!important;color:#000!important;font:400 17px/1.3 Gabarito,system-ui,sans-serif;outline:0}.tw-panel input:focus{border-bottom-color:#000!important;box-shadow:0 2px 0 #000}'
+   +'.tw-panel :focus-visible{outline:3px solid #000;outline-offset:3px}.tw-msg{font-weight:600;color:#000!important}'
+   +'</style>');
+  var brand=document.createElement("div");brand.className="tw-brand";
+  var set=document.createElement("button");set.type="button";set.className="tw-set";set.innerHTML=GEAR+"<span>Settings</span>";
+  var who=document.createElement("div");who.className="tw-who";who.textContent=home.label||"Signed in";
+  side.insertBefore(brand,side.firstChild);side.appendChild(set);side.appendChild(who);
+  var paint=function(){var n=bizName();if(brand.dataset.n!==n){brand.dataset.n=n;brand.innerHTML=LOGO+"<span>"+E(n)+"</span>"}};
+  paint();new MutationObserver(paint).observe(document.body,{attributes:true,attributeFilter:["class"]});
+  // "+ New lead" lives in the side menu on wide screens and back in the top bar on narrow ones.
+  var nb=document.getElementById("newBtn"),wrap=top.querySelector(".wrap")||top,mq=window.matchMedia("(min-width:941px)");
+  var place=function(){if(!nb)return;if(mq.matches){if(nb.parentNode!==side)side.insertBefore(nb,brand.nextSibling)}else if(nb.parentNode!==wrap)wrap.appendChild(nb)};
+  place();if(mq.addEventListener)mq.addEventListener("change",place);else if(mq.addListener)mq.addListener(place);
+  // Settings panel
+  var back=null;
+  function shut(){var s=document.getElementById("twSet");if(s)s.remove();set.setAttribute("aria-pressed","false");if(back&&back.isConnected)back.focus()}
+  function open(){
+    back=document.activeElement;var em=home.email||"";
+    document.body.insertAdjacentHTML("beforeend",'<div class="tw-scrim" id="twSet"><div class="tw-panel" role="dialog" aria-modal="true" aria-label="Settings"><header><h2>Settings</h2><button class="tw-b" type="button" data-tw="close">Close</button></header><div class="bd">'
+      +'<section><h3>Account</h3><p><b>'+E(em)+'</b><br>'+E(home.label||"")+' \u00b7 '+E(bizName())+'</p></section>'
+      +'<form id="twPw" style="display:grid;gap:12px"><label>New password<input id="twNp" type="password" autocomplete="new-password" minlength="8" required></label><div><button class="tw-b">Change password</button></div><p class="tw-msg" id="twMsg" role="status"></p></form>'
+      +'<section><button class="tw-b" type="button" data-tw="out">Sign out</button></section>'
+      +'</div></div></div>');
+    set.setAttribute("aria-pressed","true");var c=document.querySelector('#twSet [data-tw=close]');if(c)c.focus();
+  }
+  var client=function(){try{if(typeof db!=="undefined"&&db&&db.auth)return db}catch(e){}var C=window.YUZU_CONFIG;return window.supabase&&C?window.supabase.createClient(C.supabaseUrl,C.supabaseAnonKey):null};
+  set.addEventListener("click",function(){if(document.getElementById("twSet"))shut();else open()});
+  document.addEventListener("click",function(e){
+    var s=document.getElementById("twSet");if(!s)return;
+    if(e.target===s)return shut();
+    var b=e.target.closest&&e.target.closest("[data-tw]");if(!b)return;
+    if(b.dataset.tw==="close")shut();
+    else if(b.dataset.tw==="out"){var c=client();var done=function(){try{sessionStorage.clear()}catch(x){}location.replace("/login.html")};if(c)c.auth.signOut().then(done,done);else done()}
+  });
+  document.addEventListener("submit",function(e){
+    if(e.target.id!=="twPw")return;e.preventDefault();var p=document.getElementById("twNp"),m=document.getElementById("twMsg"),c=client();
+    if(p.value.length<8){m.textContent="Use 8 or more characters.";return}
+    if(!c){m.textContent="Couldn\u2019t change it. Reload the page and try again.";return}
+    c.auth.updateUser({password:p.value}).then(function(r){if(r.error)m.textContent="Couldn\u2019t change it: "+r.error.message;else{p.value="";m.textContent="Password changed."}},function(){m.textContent="Check your connection and try again."});
+  });
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.getElementById("twSet"))shut()});
+})();
