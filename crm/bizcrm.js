@@ -108,7 +108,8 @@
       +(kids.length?'<div class="gk">'+kids.slice(0,40).map(function(k){return '<button type="button" data-gn="'+E(k.id)+'">'+E(k.label)+'</button>'}).join("")+(kids.length>40?'<span>'+(kids.length-40)+' more</span>':"")+'</div>':(n.type==="val"?'<p class="gs">No leads here yet.</p>':""))+'</div>';
   }
   function graph(){
-    if(!(S.rows||[]).length)return '<div class="bar"><h1>Knowledge graph</h1></div><div class="empty"><h2>Nothing to map yet</h2><p>Your leads show up here as you add them, each tied to its stage, services, area, source and who it\u2019s assigned to.</p></div>';
+    // Nothing to map yet: the orb alone in the middle, the same as the empty Public graph in the Twister Cache.
+    if(!(S.rows||[]).length)return '<div class="bar"><h1>Knowledge graph</h1></div><div class="gwrap gempty"><svg viewBox="257 334 687 687" role="img" aria-label="Twister"><circle cx="600.5" cy="677.5" r="343.5"/><path class="orb-s" fill="none" stroke="#fff" stroke-width="49" stroke-linecap="round" d="M421 678A179.5 179.5 0 0 0 780 678A134.5 134.5 0 0 0 511 678A89.5 89.5 0 0 0 690 678A44.75 44.75 0 0 0 600.5 678"/></svg><b>Nothing to map yet</b><span>Your leads show up here as you add them, each tied to its stage, services, area, source and who it\u2019s assigned to.</span></div>';
     gBuild();
     return '<div class="bar"><h1>Knowledge graph</h1></div><div class="gwrap"><canvas id="gc" tabindex="0" role="img" aria-label="3D map of '+E(S.name)+': pipeline, services, areas, lead sources, team and every lead. Use the buttons below it to open any part."></canvas>'
       +'<div class="gctl"><button type="button" data-gz="in" aria-label="Zoom in">+</button><button type="button" data-gz="out" aria-label="Zoom out">\u2212</button><button type="button" data-gz="fit">Reset</button></div>'

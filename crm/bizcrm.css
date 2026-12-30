@@ -112,6 +112,8 @@ fieldset{border:0;padding:0;min-width:0}legend{font-weight:600;font-size:15px;pa
 .gctl button:hover,.gleg button:hover{background:var(--ink);color:#fff}
 .gleg{position:absolute;left:12px;right:12px;bottom:12px;display:flex;gap:6px;flex-wrap:wrap}
 .gleg span{color:var(--soft);font-weight:500}.gleg button:hover span{color:#fff}
+.gempty{display:grid;place-items:center;align-content:center;gap:14px;min-height:62vh;text-align:center;padding:24px}.gempty svg{width:92px;height:92px;display:block}.gempty b{font-weight:800;font-size:24px;letter-spacing:-.03em}.gempty span{color:var(--soft);max-width:46ch}
+.orb-s{transform-box:view-box;transform-origin:600.5px 677.5px;animation:orbSpin 4s linear infinite reverse}@keyframes orbSpin{to{transform:rotate(360deg)}}
 .gpop{position:absolute;top:12px;right:12px;bottom:12px;width:min(320px,calc(100% - 24px));background:#fff;color:#000;border:2px solid var(--ink);border-radius:16px;padding:18px;display:grid;gap:10px;align-content:start;overflow-y:auto}
 .gpop h3{font-size:24px;padding-right:40px;overflow-wrap:anywhere}.gpop p{color:var(--soft)}
 .gpop .gx{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;background:none;font-size:26px;line-height:1;border-radius:999px}.gpop .gx:hover{background:var(--fill)}
