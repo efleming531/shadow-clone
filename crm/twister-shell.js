@@ -23,7 +23,7 @@
    +'#side .tw-brand,#side .tw-set{display:flex}#side .tw-who{display:block}'
    +'#side .side-hd,#menuBtn,header.top .logo,header.top .sw-brand,header.top .fv-brand,header.top .wz-brand,header.top [data-pulse-top],.side-scrim,#sideScrim{display:none!important}'
    +'header.top{position:static!important;background:none!important;border:0!important;min-height:0}header.top .wrap{padding-block:6px 0!important;min-height:0;justify-content:flex-end}'
-   +'#side .forge-sw i{display:none}#side .forge-sw span{display:none}#side .forge-sw small{font:inherit;color:inherit;opacity:1;letter-spacing:0;text-transform:none}#side .forge-sw small::after{content:" business"}'
+   +'#side .forge-sw i{display:none}#side .forge-sw span{display:none}#side .forge-sw small{margin:0!important;font:inherit;color:inherit;opacity:1;letter-spacing:0;text-transform:none}#side .forge-sw small::after{content:" business"}'
    +'}'
    +'.tw-scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:60;display:flex;justify-content:flex-end;font-family:Gabarito,system-ui,sans-serif}'
    +'.tw-panel{width:min(520px,100%);height:100%;background:#fff;color:#000;display:flex;flex-direction:column;overflow:hidden}'
