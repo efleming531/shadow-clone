@@ -18,6 +18,14 @@
   ${B}{font-size:15px;letter-spacing:0}
   html{background:#fff!important}
   ${V} ::selection{background:#000;color:#fff}
+  /* Logos in the top bar were drawn for dark or colored bars: shown as solid black on the white bar. */
+  ${V} header.top img.logo,${V} header.top .wz-brand svg{filter:brightness(0)}
+  ${V} header.top .wz-brand,${V} header.top .sw-brand{color:#000!important}
+  ${V} header.top .sw-brand i{background:#000!important}
+  /* Page tabs stay underlined (not filled) in every account. */
+  ${V} #areaTabs .pill,${V} #areaTabs .pill[aria-pressed=true]{background:none!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important;color:#595959!important}
+  ${V} #areaTabs .pill[aria-pressed=true]{color:#000!important;border-bottom-color:#000!important}
+  ${V} #areaTabs .pill:hover{background:none!important;color:#000!important}
   ${V} .btn.ghost{color:#000;border-color:#000}
   ${V} header.top .btn.primary,${V} header.top button.primary{background:#000!important;color:#fff!important;border-color:#000!important}
   ${B} header.top .wrap{padding-block:7px;gap:12px}
