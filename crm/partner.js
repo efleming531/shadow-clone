@@ -154,8 +154,16 @@
       var a=(r.answers||{})[s.id]||{};return '<section class="tadd"><h2>'+E(s.title)+'</h2><dl class="ans">'+(s.fields||[]).map(function(f){return '<dt>'+E(f.label)+'</dt><dd>'+E(a[f.id]||"\u2014")+'</dd>'}).join("")+'</dl><div><button class="btn line" type="button" data-redo="'+E(s.id)+'">Change these</button></div></section>'}).join("")
       +'<section class="tadd"><h2>Account</h2><p>'+E(S.email)+'</p><form id="pf" class="g" style="max-width:420px;grid-template-columns:1fr"><label class="f">New password<input id="np" type="password" autocomplete="new-password" minlength="8"></label><div><button class="btn line">Change password</button></div></form></section>';
   }
+  var KN={note:"Written SOP",file:"File",video:"Video",image:"Picture",link:"Link"};
+  function sopList(){
+    var L=S.sops;if(!L)return '<div class="boot">Loading</div>';
+    if(!L.length)return '<div class="empty"><h2>Nothing here yet</h2><p>SOPs and training from '+E(S.me.name)+' show up here.</p></div>';
+    return '<div class="list">'+L.map(function(s){var op=S.sop===s.id,u=S.sopUrl,safe=/^https:\/\//i.test(s.url||"")?s.url:"";
+      return '<div class="trow"><span><b>'+E(s.title)+'</b><small>'+KN[s.kind]+'</small></span><span></span><span class="ta"><button class="btn line" type="button" data-sop="'+E(s.id)+'">'+(op?"Close":"Open")+'</button></span></div>'
+        +(op?'<div class="odet">'+(s.body?'<p class="sopt">'+E(s.body)+'</p>':"")+(safe?'<p><a href="'+E(safe)+'" target="_blank" rel="noopener">'+E(safe)+'</a></p>':"")+(s.path?(!u?'<p class="hintp">Loading</p>':s.kind==="image"?'<img class="sopm" src="'+E(u)+'" alt="'+E(s.title)+'">':s.kind==="video"?'<video class="sopm" src="'+E(u)+'" controls playsinline></video>':'<div><a class="btn line" href="'+E(u)+'" target="_blank" rel="noopener">Open the file</a></div>'):"")+'</div>':"")}).join("")+'</div>';
+  }
   function portal(){
-    shell(S.me.name,S.me.label+" portal",'<div class="bar"><h1>'+(S.me.me?"Hi, "+E(S.me.me.split(" ")[0]):"Your portal")+'</h1></div><nav class="subtabs" aria-label="Portal pages"><button type="button" data-tab="avail"'+(S.tab==="avail"?' aria-current="page"':"")+'>Availability</button><button type="button" data-tab="mine"'+(S.tab==="mine"?' aria-current="page"':"")+'>My info</button></nav>'+(S.tab==="mine"?mine():avail()),true);
+    shell(S.me.name,S.me.label+" portal",'<div class="bar"><h1>'+(S.me.me?"Hi, "+E(S.me.me.split(" ")[0]):"Your portal")+'</h1></div><nav class="subtabs" aria-label="Portal pages"><button type="button" data-tab="avail"'+(S.tab==="avail"?' aria-current="page"':"")+'>Availability</button><button type="button" data-tab="sops"'+(S.tab==="sops"?' aria-current="page"':"")+'>SOPs and training</button><button type="button" data-tab="mine"'+(S.tab==="mine"?' aria-current="page"':"")+'>My info</button></nav>'+(S.tab==="mine"?mine():S.tab==="sops"?sopList():avail()),true);
   }
   function draw(){
     if(!S.me)return join();
@@ -175,7 +183,8 @@
     var b=e.target.closest&&e.target.closest("button");if(!b)return;var d=b.dataset;
     if(d.signhere){var sf=$("#sf");sf.scrollIntoView({behavior:"smooth",block:"center"});sf.elements.sig.focus({preventScroll:true})}
     else if("out" in d)db.auth.signOut().then(function(){try{sessionStorage.clear()}catch(x){}location.replace("/login.html")});
-    else if(d.tab){S.tab=d.tab;draw();if(d.tab==="mine"&&!S.w9&&(S.me.row||{}).w9_at)db.rpc("biz_w9_get",{p_email:S.email}).then(function(r){if(r.data){S.w9=r.data;if(S.tab==="mine")draw()}})}
+    else if(d.sop){var sid=d.sop,so=(S.sops||[]).find(function(x){return x.id===sid});S.sop=S.sop===sid?null:sid;S.sopUrl="";draw();if(S.sop&&so&&so.path)db.storage.from("biz-sops").createSignedUrl(so.path,3600).then(function(r){if(S.sop===sid){S.sopUrl=r.error?"":r.data.signedUrl;draw()}})}
+    else if(d.tab){S.tab=d.tab;draw();if(d.tab==="sops")db.from("biz_sops").select("id,title,body,kind,path,url").eq("business",S.me.business).order("created_at",{ascending:false}).then(function(r){S.sops=r.error?[]:r.data;if(S.tab==="sops")draw()});if(d.tab==="mine"&&!S.w9&&(S.me.row||{}).w9_at)db.rpc("biz_w9_get",{p_email:S.email}).then(function(r){if(r.data){S.w9=r.data;if(S.tab==="mine")draw()}})}
     else if(d.wk){S.week=ymd(addDays(S.week,7*d.wk));loadWeek()}
     else if("send" in d)saveWeek().then(draw);
     else if(d.copy)db.storage.from("biz-docs").createSignedUrl(d.copy,600).then(function(r){if(r.error)toast("Couldn\u2019t open it");else window.open(r.data.signedUrl,"_blank","noopener")});

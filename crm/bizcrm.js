@@ -1,5 +1,5 @@
 /* ---------- bizcrm.js: the Twister CRM for client businesses (Dec 30 2026) ----------
-   Page: crm.html. Marketing, Ops and Retention pipelines, Deals, Contacts, Imported, Schedule, Team (weekly availability), Knowledge graph and Settings (connector, account and logins, onboarding), with the tabs down the left side. Leads come from one table (biz_leads), fenced per business by the database.
+   Page: crm.html. Marketing, Ops and Retention pipelines, Deals, Contacts, Imported, Schedule, Team (weekly availability), SOP Vault, Knowledge graph and Settings (connector, account and logins, onboarding), with the tabs down the left side. Leads come from one table (biz_leads), fenced per business by the database.
    One build for every client: the business name, services, areas, lead sources and field names come from that business's
    row in "businesses" (settings). Motion Mobile Detailing is the first. None of the Yuzu CRM's code runs here.
    Omni Admins open a business with crm.html?b=<id>; everyone else gets their own.
@@ -114,10 +114,11 @@
     if(inPipe(S.view))S.lastPipe=S.view;
     var m=$("#app"),ae=document.activeElement,f=ae&&ae.id==="q";
     if(quiet&&S.view==="settings"&&ST.tab==="onb"&&OB.draft)return;
+    if(quiet&&S.view==="sops"&&ae&&m.contains(ae)&&ae.matches("input,textarea"))return;
     if(quiet&&S.view==="settings"&&ae&&m.contains(ae)&&ae.matches("input,select"))return;
     var pos=f?ae.selectionStart:0;
     if(!S.rows){m.innerHTML='<div class="boot">'+(S.err?'<div class="empty"><h2>Couldn\'t load your leads</h2><p>'+E(S.err)+'</p><button class="btn" type="button" data-retry>Try again</button></div>':"Loading")+'</div>';return}
-    m.innerHTML=(inPipe(S.view)?subnav():"")+(S.view==="sched"?sched():S.view==="cust"?cust():S.view==="deals"?deals():S.view==="imp"?imported():S.view==="graph"?graph():S.view==="team"?board():S.view==="settings"?settings():pipe(PIPES[S.view]?S.view:"mkt"));
+    m.innerHTML=(inPipe(S.view)?subnav():"")+(S.view==="sched"?sched():S.view==="cust"?cust():S.view==="deals"?deals():S.view==="imp"?imported():S.view==="graph"?graph():S.view==="team"?board():S.view==="sops"?sops():S.view==="settings"?settings():pipe(PIPES[S.view]?S.view:"mkt"));
     if(S.view==="graph"&&$("#gc"))gKick();
     if(S.view==="settings"&&ST.tab==="onb")grow();
     if(f){var q=$("#q");if(q){q.focus();q.setSelectionRange(pos,pos)}}
@@ -271,9 +272,69 @@
         :ST.link?'<div class="warn"><b>Your connector link</b><p class="hintp" style="margin:4px 0 10px">Copy it now. For safety it\u2019s only shown this once.</p><input class="clink" id="clink" readonly value="'+E(ST.link)+'" aria-label="Connector link"><div class="act" style="margin-top:12px"><button class="btn" type="button" data-conn="copy">Copy link</button><button class="btn line" type="button" data-conn="done">Done</button></div></div>'
           +'<ol class="steps-l"><li>In Claude, open Settings, then Connectors.</li><li>Choose Add custom connector.</li><li>Name it Twister CRM, paste the link, and add it.</li><li>In a chat, ask something like \u201cWhat\u2019s on my schedule this week?\u201d</li></ol><p class="hintp">Treat the link like a password: anyone who has it can read this CRM. If it ever gets out, press Make a new link and the old one stops working.</p>'
         :c.on?'<p><b>Connector is on.</b> <span class="hintp">Link made '+E(dt(c.created_at))+'. '+(c.last_used_at?"Last used "+E(dt(c.last_used_at))+".":"Not used yet.")+'</span></p><div class="act"><button class="btn line" type="button" data-conn="make">Make a new link</button><button class="btn bad" type="button" data-conn="off">Turn off</button></div><p class="hintp">Making a new link turns the old one off.</p>'
-        :'<div><button class="btn" type="button" data-conn="make">Get my connector link</button></div>')+'</section>'}
+        :'<div><button class="btn" type="button" data-conn="make">Get my connector link</button></div>')+'</section>'+howto()}
     return '<div class="bar"><h1>Settings</h1></div>'+tabs+body;
   }
+  /* What the connector can do, shown as example chats. Admin links can also add and delete SOPs; everyone else's link only reads. */
+  function howto(){
+    var adm=canRun(),me=function(x){return '<p class="bub me">'+x+'</p>'},ai=function(x){return '<p class="bub ai">'+x+'</p>'},chat=function(h,a){return '<div class="chat"><h3>'+h+'</h3>'+a.join("")+'</div>'};
+    return '<section class="tadd" style="max-width:none"><h2>What you can do with it</h2><p class="hintp">Once your link is added in Claude, just talk to it. Each link only ever sees '+E(S.name)+'. '+(adm?"Because you\u2019re an admin, your link can also add SOPs to the vault and delete them. Nobody else\u2019s link can change anything.":"Your link can read; it can\u2019t change anything.")+'</p><div class="chats">'
+      +chat("Start here",[me("/twister"),ai("Here\u2019s "+E(S.name)+" right now: 4 new leads to reach, $1,240 waiting on 3 quotes, 6 jobs in the next 7 days, $420 balance due. Want the schedule, who\u2019s available, or onboarding?")])
+      +chat("Pipeline and schedule",[me("What\u2019s on the schedule this week?"),ai("6 jobs. Tuesday 9:00 AM: ceramic coating, 2024 BMW X3 in Matthews, $595 ..."),me("Which quotes have been waiting more than 3 days?"),ai("Two: a paint correction quoted 5 days ago at $495, and ...")])
+      +chat("Team and availability",[me("Who can work Thursday afternoon?"),ai("Two "+E(WORKER.toLowerCase())+"s are available Thursday until 5 PM. One hasn\u2019t sent this week yet."),me("Who still hasn\u2019t finished onboarding?"),ai("One person: the W-9 is saved, the agreement isn\u2019t signed yet.")])
+      +chat("Read the SOP vault",[me("What does our interior detail SOP say about pet hair?"),ai("From \u201cInterior detail checklist\u201d: use the rubber brush first, then vacuum ...")])
+      +(adm?chat("Add an SOP (admin links only)",[me("Add an SOP called \u201cHeadlight restoration steps\u201d: 1. Tape off the paint. 2. Wet sand 800, 1500, 3000 ..."),ai("Before I save it: who should be able to see this? Admins only, the team, "+E(WORKER.toLowerCase())+"s, or a mix?"),me("Team and "+E(WORKER.toLowerCase())+"s."),ai("Saved \u201cHeadlight restoration steps\u201d to the vault, visible to team and "+E(WORKER.toLowerCase())+"s.")])
+        +chat("Delete an SOP (admin links only)",[me("Delete the old wash and wax SOP."),ai("Moved \u201cWash and wax (old)\u201d to the vault\u2019s trash. You can restore it from the SOP Vault page.")]):"")
+      +'</div><p class="hintp">Sample texts to try: \u201cGive me a rundown of the business.\u201d \u00b7 \u201cList every lead from Google LSA this month.\u201d \u00b7 \u201cWhat did we get paid this month?\u201d \u00b7 \u201cWho is available next Monday?\u201d'+(adm?' \u00b7 \u201cTurn this into an SOP and ask me who can see it.\u201d':"")+'</p><p class="hintp">Files, videos and pictures are uploaded on the SOP Vault page. Through Claude you add written SOPs and links.</p></section>';
+  }
+
+  /* ---- SOP vault (Dec 30 2026): written SOPs, files, videos, pictures and links. The admin picks which positions see each one:
+     team in the CRM, trade partners in their portal. The database only returns what a person's position was given.
+     Deleting moves an item to the trash, where an admin can restore it. Admin connector links can add and delete here too. ---- */
+  var SV={rows:null,open:null,url:"",trash:false};
+  var rlab=function(r){return r==="admin"?"Admins":r==="member"?"Team":WORKER+"s"},kname={note:"Written SOP",file:"File",video:"Video",image:"Picture",link:"Link"};
+  async function loadSops(){var r=await db.from("biz_sops").select("*").eq("business",S.biz).order("created_at",{ascending:false});SV.rows=r.error?[]:r.data;if(r.error)toast("Couldn\u2019t load the SOP vault");if(S.view==="sops")draw(true)}
+  function sopBody(s){
+    var u=SV.url,safe=/^https:\/\//i.test(s.url||"")?s.url:"";
+    return '<div class="odet">'+(s.body?'<p class="sopt">'+E(s.body)+'</p>':"")+(safe?'<p><a href="'+E(safe)+'" target="_blank" rel="noopener">'+E(safe)+'</a></p>':"")
+      +(s.path?(!u?'<p class="hintp">Loading</p>':s.kind==="image"?'<img class="sopm" src="'+E(u)+'" alt="'+E(s.title)+'">':s.kind==="video"?'<video class="sopm" src="'+E(u)+'" controls playsinline></video>':'<div><a class="btn line" href="'+E(u)+'" target="_blank" rel="noopener">Open the file</a></div>'):"")+'</div>';
+  }
+  function sops(){
+    var adm=canRun(),head='<div class="bar"><h1>SOP Vault</h1></div>';
+    if(!SV.rows)return head+'<div class="boot">Loading</div>';
+    var live=SV.rows.filter(function(s){return !s.deleted_at}),gone=SV.rows.filter(function(s){return s.deleted_at});
+    var item=function(s){return '<div class="trow"><span><b>'+E(s.title)+'</b><small>'+kname[s.kind]+' \u00b7 added '+E(when(s.created_at,{month:"short",day:"numeric",year:"numeric"}))+'</small></span><span class="chips">'+(adm?["member","partner"].map(function(r){return '<button type="button" class="chipb" data-sv="role" data-id="'+s.id+'" data-r="'+r+'" aria-pressed="'+(s.roles.indexOf(r)>-1)+'"'+(s.deleted_at?" disabled":"")+'>'+E(rlab(r))+'</button>'}).join("")+(s.roles.length<2?'<small>Admins only</small>':""):"")+'</span><span class="ta"><button class="btn line" type="button" data-sv="open" data-id="'+s.id+'">'+(SV.open===s.id?"Close":"Open")+'</button>'+(adm?(s.deleted_at?'<button class="btn line" type="button" data-sv="restore" data-id="'+s.id+'">Restore</button>':'<button class="btn bad" type="button" data-sv="del" data-id="'+s.id+'">Delete</button>'):"")+'</span></div>'+(SV.open===s.id?sopBody(s):"")};
+    return head+(adm?'<p class="hintp">Tap Team or '+E(rlab("partner"))+' on any item to choose who sees it. Team sees it here; '+E(rlab("partner").toLowerCase())+' see it in their portal. Admins always see everything.</p>':"")
+      +(live.length?'<div class="list">'+live.map(item).join("")+'</div>':'<div class="empty"><h2>Nothing in the vault yet</h2><p>'+(adm?"Add your first SOP, training video or picture below.":"Your admin adds SOPs and training here.")+'</p></div>')
+      +(adm?'<section class="tadd"><h2>Add to the vault</h2><form id="svf" class="g"><label class="f w">Title<input name="title" maxlength="140" required></label><label class="f w">Written steps or notes (optional if you attach something)<textarea name="body" rows="4" maxlength="20000"></textarea></label>'
+        +'<label class="f">File, video or picture (optional)<input name="file" type="file"></label><label class="f">Or a link, like a YouTube or Loom video (optional)<input name="url" type="url" placeholder="https://" maxlength="500"></label>'
+        +'<fieldset class="w"><legend>Who can see it? Pick at least one.</legend><div class="sv"><input type="checkbox" name="role" id="svr1" value="member"><label for="svr1">Team</label><input type="checkbox" name="role" id="svr2" value="partner"><label for="svr2">'+E(rlab("partner"))+'</label><input type="checkbox" name="role" id="svr3" value="admin"><label for="svr3">Admins only</label></div></fieldset>'
+        +'<div class="w"><button class="btn">Add to the vault</button></div></form><p class="hintp">Files up to 50 MB. For longer videos, paste a link.</p></section>'
+        +(gone.length?'<div class="lost"><button type="button" data-sv="trash">'+(SV.trash?"Hide":"Show")+' trash ('+gone.length+')</button></div>'+(SV.trash?'<div class="list">'+gone.map(item).join("")+'</div>':""):""):"");
+  }
+  async function sopAdd(f){
+    var v=function(n){return String(f.elements[n].value||"").trim()},file=f.elements.file.files[0],url=v("url"),roles=Array.from(f.querySelectorAll("[name=role]:checked")).map(function(x){return x.value}),btn=$("button",f);
+    if(!roles.length)return toast("Pick who can see it");if(!file&&!url&&!v("body"))return toast("Write the steps, attach a file, or paste a link");
+    if(url&&!/^https:\/\//i.test(url))return toast("The link has to start with https://");if(file&&file.size>50e6)return toast("That file is over 50 MB. For long videos, paste a link instead.");
+    var row={business:S.biz,title:v("title").slice(0,140),body:v("body")||null,url:url||null,kind:url&&!file?"link":"note",roles:roles.indexOf("admin")>-1&&roles.length===1?["admin"]:["admin"].concat(roles.filter(function(r){return r!=="admin"}))};
+    btn.disabled=true;
+    if(file){var ext=(file.name.split(".").pop()||"bin").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,8),path=S.biz+"/"+(crypto.randomUUID?crypto.randomUUID():Date.now())+"."+ext,u=await db.storage.from("biz-sops").upload(path,file,{contentType:file.type||"application/octet-stream"});
+      if(u.error){btn.disabled=false;return toast("That file didn\u2019t upload. Check your connection and try again.")}
+      row.path=path;row.mime=file.type||null;row.size=file.size;row.kind=/^image\//.test(file.type)?"image":/^video\//.test(file.type)?"video":"file"}
+    var r=await db.from("biz_sops").insert(row).select();btn.disabled=false;
+    if(r.error||!r.data.length)return toast("That didn\u2019t save");f.reset();toast("Added to the vault");loadSops();
+  }
+  async function sopDo(d){
+    var s=(SV.rows||[]).find(function(x){return x.id===d.id}),k=d.sv,up=null;
+    if(k==="trash"){SV.trash=!SV.trash;return draw()}
+    if(!s)return;
+    if(k==="open"){SV.open=SV.open===s.id?null:s.id;SV.url="";draw();if(SV.open&&s.path){var u=await db.storage.from("biz-sops").createSignedUrl(s.path,3600);if(SV.open===s.id){SV.url=u.error?"":u.data.signedUrl;if(u.error)toast("Couldn\u2019t open the file");draw()}}return}
+    if(k==="role"){var has=s.roles.indexOf(d.r)>-1;up={roles:has?s.roles.filter(function(r){return r!==d.r}):s.roles.concat([d.r])}}
+    else if(k==="del"){if(!confirm("Delete \u201c"+s.title+"\u201d? It goes to the trash and can be restored."))return;up={deleted_at:new Date().toISOString()}}
+    else if(k==="restore")up={deleted_at:null};
+    if(!up)return;up.updated_at=new Date().toISOString();var r=await db.from("biz_sops").update(up).eq("id",s.id).select();if(r.error||!r.data.length)return toast("That didn\u2019t save");Object.assign(s,r.data[0]);toast(k==="del"?"Moved to trash":k==="restore"?"Restored":"Updated");draw();
+  }
+
   async function connDo(k){
     if(k==="load"){ST.c=null;draw();return loadConn()}
     if(k==="done"){ST.link="";draw();return loadConn()}
@@ -454,8 +515,9 @@
     var ac=$(".acct");if(ac&&ac.open&&!t.closest(".acct"))ac.open=false;
     if(t.classList.contains("scrim")){close();return}
     if(!b)return;var d=b.dataset;
-    if(d.view){S.view=d.area==="pipe"?S.lastPipe||"mkt":d.view;S.q="";T.pw=null;draw();window.scrollTo(0,0);if(S.view==="settings"){ST.link="";loadConn();loadTeam();if(ST.tab==="onb")loadOnb()}if(S.view==="team"){loadTeam();loadAvail()}}
+    if(d.view){S.view=d.area==="pipe"?S.lastPipe||"mkt":d.view;S.q="";T.pw=null;draw();window.scrollTo(0,0);if(S.view==="settings"){ST.link="";loadConn();loadTeam();if(ST.tab==="onb")loadOnb()}if(S.view==="team"){loadTeam();loadAvail()}if(S.view==="sops"){loadTeam();loadSops()}}
     else if(d.stab){ST.tab=d.stab;if(S.view!=="settings"){S.view="settings";loadConn();loadTeam()}draw();if(d.stab==="onb")loadOnb()}
+    else if(d.sv)sopDo(d)
     else if(d.ob)obDo(d,b)
     else if(d.aw){AV.week=ymd(addDays(AV.week,7*d.aw));AV.rows=null;draw();loadAvail()}
     else if(d.conn)connDo(d.conn);
@@ -479,6 +541,7 @@
   });
   document.addEventListener("submit",function(e){
     e.preventDefault();
+    if(e.target.id==="svf"){once(function(){return sopAdd(e.target)});return}
     if(e.target.id==="lf")$("[data-save]").click();
     if(e.target.id==="nf"){var t=$("#nt").value.trim();if(!t)return;once(async function(){var r=S.open,cur=S.rows.find(function(x){return x.id===r.id})||r,n=await commit({notes:(cur.notes||[]).concat([{t:t,at:new Date().toISOString(),by:S.home.name||S.email.split("@")[0]}])});if(n){sheet(n);$("#nt").focus()}})}
     if(e.target.id==="taf"){var tf=e.target,fd=function(n){return tf.elements[n]?tf.elements[n].value:""},nm=fd("name").trim(),em2=fd("email").trim().toLowerCase();if(fd("password").length<8)return toast("Use a password with 8 or more characters");teamCall({action:"add",email:em2,name:nm,role:fd("role")||"member",password:fd("password")}).then(function(ok){if(ok){tf.reset();toast("Login added for "+em2);loadTeam()}})}
