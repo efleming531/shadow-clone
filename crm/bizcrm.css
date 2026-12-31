@@ -186,7 +186,7 @@ label.btn{cursor:pointer}
 .ostep{border:1px solid var(--hair);border-radius:16px;padding:14px;display:grid;gap:12px}
 .oh{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:end}.oh>b{font-size:22px;padding-bottom:8px}.otype{color:var(--soft);font-size:14px;padding-bottom:10px}
 .oh .ta,.trow .ta{display:flex;gap:6px;align-items:center}.oh .btn.line{min-width:42px;padding:0}.oh .btn:disabled{opacity:.3;cursor:default}
-.oq{display:grid;grid-template-columns:minmax(0,1fr) 150px auto auto;gap:12px;align-items:end;background:var(--fill);border-radius:12px;padding:10px 12px}.oq .f input,.oq .f select{background:none}
+.oq{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:12px;align-items:end;background:var(--fill);border-radius:12px;padding:10px 12px}.oq .f input,.oq .f select{background:none}
 .chk{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;padding-bottom:8px}.chk input{width:18px;height:18px;accent-color:#000}
 .rsel{min-height:38px;border:0;border-bottom:2px solid var(--line);background:none;font:inherit;max-width:100%}
 .odet{background:var(--fill);padding:14px 16px;border-bottom:1px solid var(--hair);display:grid;gap:6px}.odet h3{font-size:18px;margin-top:8px}
@@ -205,3 +205,4 @@ label.btn{cursor:pointer}
 .pdfh{background:var(--fill);display:grid;gap:14px;justify-items:center;padding:16px}
 .pdfp{position:relative;max-width:100%;box-shadow:0 0 0 1px var(--hair);background:#fff;cursor:crosshair}.pdfp canvas{display:block;max-width:100%;height:auto}
 .sigm{position:absolute;transform:translate(-50%,-50%);background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;border-radius:999px;padding:6px 14px;white-space:nowrap;pointer-events:none}
+.tagk,.tagw{font-size:14px;font-weight:700;border-radius:999px;padding:4px 12px;white-space:nowrap}.tagk{background:var(--ink);color:var(--bg)}.tagw{box-shadow:inset 0 0 0 1.5px var(--line);color:var(--soft)}

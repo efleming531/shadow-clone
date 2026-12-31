@@ -59,13 +59,31 @@
   }
   function docform(st,last){var d=docFor(st);
     return '<p class="hintp">Read <b>'+E(d.name)+'</b>, then press Sign here on the document, or sign at the bottom. <a id="dopen" href="#" target="_blank" rel="noopener">Open it in a new tab</a></p><div class="pdfh" id="pdfh"><div class="boot">Loading the document</div></div>'
-      +'<form id="sf" class="g" data-doc="'+E(d.id)+'" data-key="'+E(d.key)+'"><label class="chk w"><input type="checkbox" name="agree" required><span>I have read this document and I agree to it.</span></label><label class="f w">Type your full name to sign<input name="sig" maxlength="120" required></label><p class="err w" id="err" role="alert" hidden></p><div class="w"><button class="btn">'+(last?"Sign and finish":"Sign and continue")+'</button></div></form>'}
-  async function saveSig(f){var e=$("#err"),btn=$("button",f);e.hidden=true;btn.disabled=true;var r=await db.rpc("biz_doc_sign",{p_doc:f.dataset.doc,p_name:f.elements.sig.value.trim()});btn.disabled=false;
-    if(r.error){e.textContent=r.error.message||"That didn\u2019t save. Try again.";e.hidden=false;return}
-    S.me.signed=(S.me.signed||[]).concat([f.dataset.key]);draw();window.scrollTo(0,0)}
+      +'<form id="sf" class="g" data-doc="'+E(d.id)+'" data-key="'+E(d.key)+'"><label class="chk w"><input type="checkbox" name="agree" required><span>I have read this document and I agree to it.</span></label><label class="f w">Type your full name to sign<input name="sig" maxlength="120" required></label><p class="err w" id="err" role="alert" hidden></p><div class="w"><button class="btn">'+(last?"Sign and finish":"Sign and continue")+'</button></div><p class="hintp w">Signing saves a signed copy of this document for you and for '+E(S.me.name)+'.</p></form>'}
+  /* Signing saves a signed copy first: the original PDF with the typed name stamped at the signature spot, plus who signed and when.
+     Only after that copy is in storage does the database record the signature (function biz_doc_sign), and only then does the step count. */
+  var PDFLIB="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js";
+  function pdflib(){return window.PDFLib?Promise.resolve(window.PDFLib):new Promise(function(ok,no){var s=document.createElement("script");s.src=PDFLIB;s.onload=function(){ok(window.PDFLib)};s.onerror=no;document.head.appendChild(s)})}
+  async function saveSig(f){
+    var e=$("#err"),btn=$("button",f),lab=btn.textContent,name=f.elements.sig.value.trim(),d=(S.me.docs||[]).find(function(x){return x.id===f.dataset.doc}),path=S.me.business+"/signed/"+S.email+"/"+d.id+".pdf";
+    var fail=function(m){e.textContent=m;e.hidden=false;btn.disabled=false;btn.textContent=lab},ok=function(s){return String(s).replace(/[^\x20-\x7E\xA0-\xFF]/g,"?")};
+    e.hidden=true;btn.disabled=true;btn.textContent="Saving your signed copy";
+    try{
+      var L=await pdflib(),u=await db.storage.from("biz-docs").createSignedUrl(d.path,300);if(u.error)throw u.error;
+      var pdf=await L.PDFDocument.load(await (await fetch(u.data.signedUrl)).arrayBuffer()),pg=pdf.getPage(Math.min(pdf.getPageCount(),d.sig.page)-1),sz=pg.getSize();
+      var it=await pdf.embedFont(L.StandardFonts.TimesRomanItalic),rg=await pdf.embedFont(L.StandardFonts.Helvetica);
+      var x=Math.max(20,Math.min(sz.width-240,d.sig.x*sz.width-100)),y=Math.max(34,sz.height-d.sig.y*sz.height-6);
+      pg.drawText(ok(name),{x:x,y:y,size:20,font:it,color:L.rgb(0,0,.45)});pg.drawLine({start:{x:x,y:y-4},end:{x:x+220,y:y-4},thickness:.8,color:L.rgb(0,0,0)});
+      pg.drawText(ok("Signed electronically by "+name+" ("+S.email+")"),{x:x,y:y-13,size:6.5,font:rg});pg.drawText(ok(new Date().toLocaleString("en-US",{dateStyle:"long",timeStyle:"short"})+" - "+d.name+", version "+d.version),{x:x,y:y-21,size:6.5,font:rg});
+      var up=await db.storage.from("biz-docs").upload(path,new Blob([await pdf.save()],{type:"application/pdf"}),{contentType:"application/pdf"});
+      if(up.error&&!/exist|duplicate/i.test(up.error.message||""))throw up.error;
+    }catch(x){return fail("Your signed copy couldn\u2019t be saved, so the signature wasn\u2019t recorded. Check your connection and try again.")}
+    var r=await db.rpc("biz_doc_sign",{p_doc:d.id,p_name:name,p_path:path});
+    if(r.error)return fail(r.error.message||"That didn\u2019t save. Try again.");
+    S.me.signed=(S.me.signed||[]).concat([d.key]);S.me.copies=(S.me.copies||[]).concat([{key:d.key,name:d.name,version:d.version,path:path,signed_at:new Date().toISOString()}]);draw();window.scrollTo(0,0)}
   var todo=function(){return (S.me.steps||[]).filter(function(s){return !done(s)})};
   function field(st,f,val){
-    var id="q_"+f.id,req=f.required?" required":"",lab=E(f.label)+(f.required?"":" (optional)");
+    var id="q_"+f.id,req=" required",lab=E(f.label);
     if(f.type==="yesno")return '<fieldset class="w"><legend>'+lab+'</legend><div class="sv">'+["Yes","No"].map(function(o){return '<input type="radio" name="'+id+'" id="'+id+o+'" value="'+o+'"'+(val===o?" checked":"")+req+'><label for="'+id+o+'">'+o+'</label>'}).join("")+'</div></fieldset>';
     if(f.type==="long")return '<label class="f w">'+lab+'<textarea name="'+id+'" rows="3" maxlength="2000"'+req+'>'+E(val||"")+'</textarea></label>';
     return '<label class="f w">'+lab+'<input name="'+id+'" maxlength="300" value="'+E(val||"")+'"'+req+'></label>';
@@ -131,7 +149,7 @@
   function mine(){
     var r=S.me.row||{},st=S.me.steps||[],w=S.w9;
     return st.map(function(s){
-      if(s.type==="document"){var dd=(S.me.docs||[]).find(function(x){return x.key===s.doc});return '<section class="tadd"><h2>'+E(s.title)+'</h2><p class="hintp">'+((S.me.signed||[]).indexOf(s.doc)>-1?"Signed":"Not signed yet")+(dd?": "+E(dd.name):"")+'.</p></section>'}
+      if(s.type==="document"){var dd=(S.me.docs||[]).find(function(x){return x.key===s.doc});var cp=(S.me.copies||[]).find(function(x){return x.key===s.doc});return '<section class="tadd"><h2>'+E(s.title)+'</h2><p class="hintp">'+(cp?"Signed "+E(nice(new Date(cp.signed_at),{month:"short",day:"numeric",year:"numeric"}))+": "+E(cp.name)+", version "+cp.version:"Not signed yet"+(dd?": "+E(dd.name):""))+'.</p>'+(cp?'<div><button class="btn line" type="button" data-copy="'+E(cp.path)+'">View your signed copy</button></div>':"")+'</section>'}
       if(s.type==="w9")return '<section class="tadd"><h2>W-9</h2>'+(w?'<p>'+E(w.form.name)+(w.form.business?" \u00b7 "+E(w.form.business):"")+'<br><span class="hintp">'+E(w.form.classification)+' \u00b7 '+E(w.form.tin_type||"Tax ID")+' '+E(w.tin)+' \u00b7 signed '+E(nice(new Date(w.signed_at),{month:"short",day:"numeric",year:"numeric"}))+'</span></p>':'<p class="hintp">On file.</p>')+'</section>';
       var a=(r.answers||{})[s.id]||{};return '<section class="tadd"><h2>'+E(s.title)+'</h2><dl class="ans">'+(s.fields||[]).map(function(f){return '<dt>'+E(f.label)+'</dt><dd>'+E(a[f.id]||"\u2014")+'</dd>'}).join("")+'</dl><div><button class="btn line" type="button" data-redo="'+E(s.id)+'">Change these</button></div></section>'}).join("")
       +'<section class="tadd"><h2>Account</h2><p>'+E(S.email)+'</p><form id="pf" class="g" style="max-width:420px;grid-template-columns:1fr"><label class="f">New password<input id="np" type="password" autocomplete="new-password" minlength="8"></label><div><button class="btn line">Change password</button></div></form></section>';
@@ -160,6 +178,7 @@
     else if(d.tab){S.tab=d.tab;draw();if(d.tab==="mine"&&!S.w9&&(S.me.row||{}).w9_at)db.rpc("biz_w9_get",{p_email:S.email}).then(function(r){if(r.data){S.w9=r.data;if(S.tab==="mine")draw()}})}
     else if(d.wk){S.week=ymd(addDays(S.week,7*d.wk));loadWeek()}
     else if("send" in d)saveWeek().then(draw);
+    else if(d.copy)db.storage.from("biz-docs").createSignedUrl(d.copy,600).then(function(r){if(r.error)toast("Couldn\u2019t open it");else window.open(r.data.signedUrl,"_blank","noopener")});
     else if(d.redo){S.edit=d.redo;draw();window.scrollTo(0,0)}
     else if("cancel" in d){S.edit=null;draw()}
   });
