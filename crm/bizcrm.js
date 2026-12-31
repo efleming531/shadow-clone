@@ -1,5 +1,5 @@
 /* ---------- bizcrm.js: the Twister CRM for client businesses (Dec 30 2026) ----------
-   Page: crm.html. Marketing, Ops and Retention pipelines, Deals, Contacts, Imported, Schedule, Knowledge graph and Settings (connector, account and logins), with the tabs down the left side. Leads come from one table (biz_leads), fenced per business by the database.
+   Page: crm.html. Marketing, Ops and Retention pipelines, Deals, Contacts, Imported, Schedule, Team (weekly availability), Knowledge graph and Settings (connector, account and logins, onboarding), with the tabs down the left side. Leads come from one table (biz_leads), fenced per business by the database.
    One build for every client: the business name, services, areas, lead sources and field names come from that business's
    row in "businesses" (settings). Motion Mobile Detailing is the first. None of the Yuzu CRM's code runs here.
    Omni Admins open a business with crm.html?b=<id>; everyone else gets their own.
@@ -113,10 +113,11 @@
     document.querySelectorAll(".nav button").forEach(function(b){if(b.dataset.area==="pipe"?inPipe(S.view):b.dataset.view===S.view)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
     if(inPipe(S.view))S.lastPipe=S.view;
     var m=$("#app"),ae=document.activeElement,f=ae&&ae.id==="q";
+    if(quiet&&S.view==="settings"&&ST.tab==="onb"&&OB.draft)return;
     if(quiet&&S.view==="settings"&&ae&&m.contains(ae)&&ae.matches("input,select"))return;
     var pos=f?ae.selectionStart:0;
     if(!S.rows){m.innerHTML='<div class="boot">'+(S.err?'<div class="empty"><h2>Couldn\'t load your leads</h2><p>'+E(S.err)+'</p><button class="btn" type="button" data-retry>Try again</button></div>':"Loading")+'</div>';return}
-    m.innerHTML=(inPipe(S.view)?subnav():"")+(S.view==="sched"?sched():S.view==="cust"?cust():S.view==="deals"?deals():S.view==="imp"?imported():S.view==="graph"?graph():S.view==="settings"?settings():pipe(PIPES[S.view]?S.view:"mkt"));
+    m.innerHTML=(inPipe(S.view)?subnav():"")+(S.view==="sched"?sched():S.view==="cust"?cust():S.view==="deals"?deals():S.view==="imp"?imported():S.view==="graph"?graph():S.view==="team"?board():S.view==="settings"?settings():pipe(PIPES[S.view]?S.view:"mkt"));
     if(S.view==="graph"&&$("#gc"))gKick();
     if(f){var q=$("#q");if(q){q.focus();q.setSelectionRange(pos,pos)}}
   }
@@ -228,8 +229,8 @@
      can add, reset and remove team members; an Omni Admin can do the same for admins too. Saved by the edge function "biz-team". ---- */
   var T={pw:null,busy:false};
   var canRun=function(){return S.home.home==="all"||(S.team||[]).some(function(m){return m.email===S.email.toLowerCase()&&m.role==="admin"})};
-  var canTouch=function(m){return m.email!==S.email.toLowerCase()&&(S.home.home==="all"||(canRun()&&m.role==="member"))};
-  var roleName=function(r){return (S.short||"Business")+(r==="admin"?" Admin":" Team")};
+  var canTouch=function(m){return m.email!==S.email.toLowerCase()&&(S.home.home==="all"||(canRun()&&m.role!=="admin"))};
+  var roleName=function(r){return (S.short||"Business")+(r==="admin"?" Admin":r==="partner"?" "+WORKER:" Team")};
   async function loadTeam(){var r=await db.from("biz_members").select("email,name,role,added_at").eq("business",S.biz).order("added_at");if(!r.error){S.team=r.data;if(S.view==="settings"||S.view==="graph")draw(true)}else if(S.view==="settings"&&ST.tab==="acct")toast("Couldn't load the logins")}
   async function teamCall(body){
     if(T.busy)return false;T.busy=true;
@@ -242,13 +243,14 @@
     if(!L)return '<section class="tadd"><h2>Logins</h2><p class="hintp">Loading</p></section>';
     return '<section class="tadd"><h2>Logins</h2><p class="hintp">Who can sign in to '+E(S.name)+'.</p></section>'+(L.length?'<div class="list">'+L.map(function(m){
         var me=m.email===S.email.toLowerCase(),t=canTouch(m);
-        return '<div class="trow"><span><b>'+E(m.name||m.email.split("@")[0])+(me?" (you)":"")+'</b><small>'+E(m.email)+'</small></span><span>'+E(roleName(m.role))+'</span><span class="ta">'+(t?'<button class="btn line" type="button" data-tpw="'+E(m.email)+'">Set password</button><button class="btn bad" type="button" data-trm="'+E(m.email)+'">Remove</button>':"")+'</span></div>'
+        return '<div class="trow"><span><b>'+E(m.name||m.email.split("@")[0])+(me?" (you)":"")+'</b><small>'+E(m.email)+'</small></span><span>'+(t?'<select class="rsel" data-trole="'+E(m.email)+'" aria-label="Position for '+E(m.email)+'">'+["partner","member"].concat(omni||m.role==="admin"?["admin"]:[]).map(function(r){return '<option value="'+r+'"'+(m.role===r?" selected":"")+'>'+E(roleName(r))+'</option>'}).join("")+'</select>':E(roleName(m.role)))+'</span><span class="ta">'+(t?'<button class="btn line" type="button" data-tpw="'+E(m.email)+'">Set password</button><button class="btn bad" type="button" data-trm="'+E(m.email)+'">Remove</button>':"")+'</span></div>'
           +(T.pw===m.email?'<form class="tform" id="tpf"><label class="f">New password for '+E(m.email)+'<input id="tpw" type="password" autocomplete="new-password" minlength="8" required></label><button class="btn">Save password</button><button class="btn line" type="button" data-tpw="">Cancel</button></form>':"")}).join("")+'</div>'
       :'<div class="empty"><h2>No one yet</h2><p>'+(run?"Add the first login below.":"Your admin adds people here.")+'</p></div>')
-      +(run?'<section class="tadd"><h2>Add a login</h2><form class="g" id="taf"><label class="f">Name<input name="name" autocomplete="off" maxlength="80" required></label><label class="f">Email<input name="email" type="email" autocomplete="off" maxlength="200" required></label>'
+      +(run&&!omni?'<p class="hintp">To add someone, send them the onboarding link. They make their own account and land in their portal. <button class="lnk" type="button" data-stab="onb">Open onboarding</button></p>':"")
+      +(omni?'<section class="tadd"><h2>Add a login</h2><form class="g" id="taf"><label class="f">Name<input name="name" autocomplete="off" maxlength="80" required></label><label class="f">Email<input name="email" type="email" autocomplete="off" maxlength="200" required></label>'
         +(omni?'<label class="f">Position<select name="role"><option value="member">'+E(roleName("member"))+'</option><option value="admin">'+E(roleName("admin"))+'</option></select></label>':"")
-        +'<label class="f">Password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><div class="w"><button class="btn">Add login</button></div></form><p class="hintp">They sign in at the same sign-in page and land straight in '+E(S.name)+'. '+(omni?"Admins can add and remove team members. ":"")+'Team members can use the CRM and see this list, but can\u2019t change it.</p></section>'
-      :'<p class="hintp">Only your admin can add or remove people.</p>');
+        +'<label class="f">Password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label><div class="w"><button class="btn">Add login</button></div></form><p class="hintp">They sign in at the same sign-in page and land straight in '+E(S.name)+'. '+(omni?"Admins can add and remove team members. ":"")+'Team members can use the CRM and see this list, but can\u2019t change it. Everyone else joins through the onboarding link.</p></section>'
+      :run?"":'<p class="hintp">Only your admin can add or remove people.</p>');
   }
 
   /* ---- Settings (Dec 30 2026): the gear at the bottom of the side menu. Two tabs so far.
@@ -259,8 +261,9 @@
   var MCP=C.supabaseUrl+"/functions/v1/twister-mcp?key=";
   async function loadConn(){var r=await db.rpc("biz_connector_status",{b:S.biz});ST.c=r.error?{err:true}:r.data;if(S.view==="settings")draw(true)}
   function settings(){
-    var tabs='<div class="pick stabs" role="group" aria-label="Settings"><button type="button" data-stab="conn" aria-pressed="'+(ST.tab==="conn")+'">Connector</button><button type="button" data-stab="acct" aria-pressed="'+(ST.tab==="acct")+'">Account</button></div>',body;
-    if(ST.tab==="acct")body='<section class="tadd"><h2>Account</h2><p>'+E(S.email)+'<br><span class="hintp">'+E(S.home.label)+' \u00b7 '+E(S.name)+'</span></p><form id="pf" class="g" style="max-width:420px;grid-template-columns:1fr"><label class="f">New password<input id="np" type="password" autocomplete="new-password" minlength="8"></label><div><button class="btn line">Change password</button></div></form><div><button class="btn line" type="button" id="out">Sign out</button></div></section>'+team();
+    var tabs='<div class="pick stabs" role="group" aria-label="Settings"><button type="button" data-stab="conn" aria-pressed="'+(ST.tab==="conn")+'">Connector</button><button type="button" data-stab="acct" aria-pressed="'+(ST.tab==="acct")+'">Account</button>'+(canRun()?'<button type="button" data-stab="onb" aria-pressed="'+(ST.tab==="onb")+'">Onboarding</button>':"")+'</div>',body;
+    if(ST.tab==="onb")body=onboard();
+    else if(ST.tab==="acct")body='<section class="tadd"><h2>Account</h2><p>'+E(S.email)+'<br><span class="hintp">'+E(S.home.label)+' \u00b7 '+E(S.name)+'</span></p><form id="pf" class="g" style="max-width:420px;grid-template-columns:1fr"><label class="f">New password<input id="np" type="password" autocomplete="new-password" minlength="8"></label><div><button class="btn line">Change password</button></div></form><div><button class="btn line" type="button" id="out">Sign out</button></div></section>'+team();
     else{var c=ST.c,dt=function(t){return when(t,{month:"short",day:"numeric",year:"numeric"})};
       body='<section class="tadd"><h2>Claude connector</h2><p class="hintp">Connect Claude to '+E(S.name)+' and ask it about your leads, pipeline, schedule and customers. It can only read. It can\u2019t add, change or delete anything, and it only ever sees '+E(S.name)+'.</p>'
         +(!c?'<p class="hintp">Loading</p>':c.err?'<p class="warn">Couldn\u2019t load the connector. Check your connection.</p><div><button class="btn line" type="button" data-conn="load">Try again</button></div>'
@@ -277,6 +280,69 @@
     if(ST.busy)return;
     if(k==="make"){if(ST.c&&ST.c.on&&!confirm("Make a new link? The old one stops working right away."))return;ST.busy=true;var r=await db.rpc("biz_connector_create",{b:S.biz});ST.busy=false;if(r.error||!r.data)return toast("Couldn\u2019t make the link. Try again.");ST.link=MCP+r.data;ST.c={on:true,created_at:new Date().toISOString()};draw()}
     if(k==="off"){if(!confirm("Turn the connector off? Claude will stop being able to read this CRM."))return;ST.busy=true;var x=await db.rpc("biz_connector_off",{b:S.biz});ST.busy=false;if(x.error)return toast("Couldn\u2019t turn it off. Try again.");ST.link="";toast("Connector turned off");loadConn()}
+  }
+
+  /* ---- Onboarding (Dec 30 2026; Settings > Onboarding, admins only): this business's onboarding link and the steps people go
+     through after they make their account (partner.html runs them). Steps live in biz_onboard.steps: "questions" steps with
+     their own fields, and a "w9" step. Below that, everyone who joined through the link and what they sent in.
+     The W-9 tax ID only comes back from the database for this business's admin (function biz_w9_get). ---- */
+  var OB={row:null,draft:null,people:null,open:null,w9:{},err:false},rid=function(p){return p+Math.random().toString(36).slice(2,8)};
+  var obLink=function(){return location.origin+"/partner.html?c="+OB.row.code};
+  async function loadOnb(){
+    var a=await Promise.all([db.from("biz_onboard").select("code,steps").eq("business",S.biz).maybeSingle(),db.from("biz_partners").select("*").eq("business",S.biz).order("created_at",{ascending:false})]);
+    OB.err=!!(a[0].error||a[1].error);if(!OB.err){OB.row=a[0].data;OB.people=a[1].data;if(!OB.draft&&OB.row)OB.draft=JSON.parse(JSON.stringify(OB.row.steps||[]))}
+    if(S.view==="settings"&&ST.tab==="onb")draw()
+  }
+  var obDone=function(p,s){return s.type==="questions"?!!(p.answers||{})[s.id]:s.type==="w9"?!!p.w9_at:true};
+  function onboard(){
+    if(OB.err)return '<p class="warn">Couldn\u2019t load onboarding. Check your connection.</p><div><button class="btn line" type="button" data-stab="onb">Try again</button></div>';
+    if(!OB.row||!OB.draft)return '<p class="hintp">Loading</p>';
+    var D=OB.draft,steps=OB.row.steps||[],hasW9=D.some(function(s){return s.type==="w9"}),msg="Here\u2019s your onboarding link for "+S.name+". Make your account, finish the steps, and you\u2019ll land in your portal: "+obLink();
+    return '<section class="tadd"><h2>Onboarding link</h2><p class="hintp">Send this to someone you\u2019re bringing on. They make their own account with their email and a password, go through the steps below, then land straight in their portal to set their weekly availability. They never see the CRM.</p>'
+      +'<p class="linkbox">'+E(obLink())+'</p><div class="act"><button class="btn" type="button" data-ob="copy">Copy link</button><a class="btn line" href="mailto:?subject='+encodeURIComponent("Your "+S.name+" onboarding link")+'&body='+encodeURIComponent(msg)+'">Email it</a><a class="btn line" href="sms:?&body='+encodeURIComponent(msg)+'">Text it</a><button class="btn line" type="button" data-ob="newlink">Make a new link</button></div></section>'
+      +'<section class="tadd"><h2>Steps</h2><p class="hintp">What people do after making their account, in this order. Changes apply to anyone who hasn\u2019t finished that step yet.</p>'
+      +(D.map(function(s,i){return '<div class="ostep"><div class="oh"><b>'+(i+1)+'</b><label class="f">Step name<input data-os="'+i+'" data-k="title" maxlength="60" value="'+E(s.title||"")+'"></label><span class="otype">'+(s.type==="w9"?"W-9 form":"Questions")+'</span><span class="ta"><button class="btn line" type="button" data-ob="up" data-i="'+i+'" aria-label="Move up"'+(i?"":" disabled")+'>\u2191</button><button class="btn line" type="button" data-ob="down" data-i="'+i+'" aria-label="Move down"'+(i<D.length-1?"":" disabled")+'>\u2193</button><button class="btn bad" type="button" data-ob="rmstep" data-i="'+i+'">Remove</button></span></div>'
+        +(s.type==="questions"?(s.fields||[]).map(function(f,j){return '<div class="oq"><label class="f">Question<input data-os="'+i+'" data-of="'+j+'" data-k="label" maxlength="200" value="'+E(f.label||"")+'"></label><label class="f">Answer<select data-os="'+i+'" data-of="'+j+'" data-k="type"><option value="text"'+(f.type==="text"?" selected":"")+'>Short answer</option><option value="long"'+(f.type==="long"?" selected":"")+'>Long answer</option><option value="yesno"'+(f.type==="yesno"?" selected":"")+'>Yes or no</option></select></label><label class="chk"><input type="checkbox" data-os="'+i+'" data-of="'+j+'" data-k="required"'+(f.required?" checked":"")+'><span>Required</span></label><button class="btn bad" type="button" data-ob="rmq" data-i="'+i+'" data-j="'+j+'">Remove</button></div>'}).join("")+'<div><button class="btn line" type="button" data-ob="addq" data-i="'+i+'">Add a question</button></div>':'<p class="hintp">The on-screen W-9: name, tax classification, address, tax ID and a typed signature. The tax ID is stored encrypted.</p>')+'</div>'}).join("")||'<p class="hintp">No steps. People would land in their portal right after making an account.</p>')
+      +'<div class="act"><button class="btn line" type="button" data-ob="addstep">Add a questions step</button>'+(hasW9?"":'<button class="btn line" type="button" data-ob="addw9">Add the W-9 step</button>')+'<button class="btn" type="button" data-ob="save">Save steps</button></div><p class="hintp">Coming next: agreement steps from documents you upload, with the signature placed where you want it.</p></section>'
+      +'<section class="tadd" style="max-width:none"><h2>People</h2>'+((OB.people||[]).length?'<div class="list">'+OB.people.map(function(p){var m=(S.team||[]).find(function(x){return x.email===p.email})||{},n=steps.filter(function(s){return obDone(p,s)}).length,op=OB.open===p.email,w=OB.w9[p.email];
+          return '<div class="trow"><span><b>'+E(m.name||p.email.split("@")[0])+'</b><small>'+E(p.email)+(p.phone?" \u00b7 "+E(phone(p.phone)):"")+'</small></span><span>'+(n>=steps.length?"Finished":n+" of "+steps.length+" steps done")+'<small>Joined '+E(when(p.created_at,{month:"short",day:"numeric",year:"numeric"}))+'</small></span><span class="ta"><button class="btn line" type="button" data-ob="open" data-e="'+E(p.email)+'">'+(op?"Hide":"View")+'</button></span></div>'
+            +(op?'<div class="odet">'+steps.map(function(s){if(s.type==="w9")return '<h3>'+E(s.title)+'</h3>'+(!p.w9_at?'<p class="hintp">Not done yet.</p>':w?'<dl class="ans"><dt>Name</dt><dd>'+E(w.form.name)+'</dd>'+(w.form.business?'<dt>Business name</dt><dd>'+E(w.form.business)+'</dd>':"")+'<dt>Tax classification</dt><dd>'+E(w.form.classification)+'</dd><dt>Address</dt><dd>'+E([w.form.address,w.form.city,w.form.zip].filter(Boolean).join(", "))+'</dd><dt>'+E(w.form.tin_type||"Tax ID")+'</dt><dd>'+E(w.tin)+'</dd><dt>Signed</dt><dd>'+E(w.signed_name)+', '+E(when(w.signed_at))+'</dd></dl>':'<p class="hintp">Signed '+E(when(p.w9_at,{month:"short",day:"numeric",year:"numeric"}))+'.</p><div><button class="btn line" type="button" data-ob="w9" data-e="'+E(p.email)+'">Show the W-9</button></div>');
+              var a=(p.answers||{})[s.id];return '<h3>'+E(s.title)+'</h3>'+(a?'<dl class="ans">'+(s.fields||[]).map(function(f){return '<dt>'+E(f.label)+'</dt><dd>'+E(a[f.id]||"\u2014")+'</dd>'}).join("")+'</dl>':'<p class="hintp">Not done yet.</p>')}).join("")+'</div>':"")}).join("")+'</div>'
+        :'<p class="hintp">No one has joined through the link yet.</p>')+'</section>';
+  }
+  async function obDo(d,b){
+    var D=OB.draft,i=+d.i,j=+d.j,k=d.ob;
+    if(k==="copy"){try{await navigator.clipboard.writeText(obLink());toast("Link copied")}catch(e){toast("Couldn\u2019t copy. Select the link and copy it.")}return}
+    if(k==="newlink"){if(!confirm("Make a new link? The old one stops working for anyone who hasn\u2019t made their account yet."))return;var a=new Uint8Array(9);crypto.getRandomValues(a);var c=Array.from(a).map(function(x){return x.toString(16).padStart(2,"0")}).join("");var r=await db.from("biz_onboard").update({code:c,updated_at:new Date().toISOString()}).eq("business",S.biz).select("code");if(r.error||!r.data.length)return toast("That didn\u2019t save");OB.row.code=c;toast("New link made");return draw()}
+    if(k==="open"){OB.open=OB.open===d.e?null:d.e;return draw()}
+    if(k==="w9"){var w=await db.rpc("biz_w9_get",{p_email:d.e});if(w.error||!w.data)return toast("Couldn\u2019t load the W-9");OB.w9[d.e]=w.data;return draw()}
+    if(k==="up"||k==="down"){var n=i+(k==="up"?-1:1),x=D[i];D[i]=D[n];D[n]=x}
+    else if(k==="rmstep"){if(!confirm("Remove this step?"))return;D.splice(i,1)}
+    else if(k==="rmq")D[i].fields.splice(j,1);
+    else if(k==="addq"){D[i].fields=D[i].fields||[];D[i].fields.push({id:rid("f"),label:"",type:"text",required:true})}
+    else if(k==="addstep")D.push({id:rid("s"),type:"questions",title:"",fields:[{id:rid("f"),label:"",type:"text",required:true}]});
+    else if(k==="addw9")D.push({id:"w9",type:"w9",title:"W-9"});
+    else if(k==="save"){
+      var bad=D.find(function(s){return !String(s.title||"").trim()||(s.type==="questions"&&(!(s.fields||[]).length||s.fields.some(function(f){return !String(f.label||"").trim()})))});
+      if(bad)return toast("Give every step a name and every question its wording");
+      var r2=await db.from("biz_onboard").update({steps:D,updated_at:new Date().toISOString()}).eq("business",S.biz).select("steps");
+      if(r2.error||!r2.data.length)return toast("That didn\u2019t save. Check your connection.");OB.row.steps=JSON.parse(JSON.stringify(D));toast("Steps saved");
+    }
+    draw();
+  }
+
+  /* ---- Team (Dec 30 2026): everyone's availability for one week, as they set it in their portal. Updates live. ---- */
+  var ymd=function(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")},addDays=function(s,n){var d=new Date(s+"T12:00");d.setDate(d.getDate()+n);return d};
+  var AV={week:(function(){var d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)})(),rows:null},WD=["mon","tue","wed","thu","fri","sat","sun"];
+  async function loadAvail(){var w=AV.week,r=await db.from("biz_avail").select("email,days,note,updated_at").eq("business",S.biz).eq("week",w);if(w!==AV.week)return;AV.rows=r.error?[]:r.data;if(r.error)toast("Couldn\u2019t load availability");if(S.view==="team")draw(true)}
+  var hm=function(t){var p=String(t||"").split(":"),h=+p[0],m=p[1]||"00";return (h%12||12)+(m!=="00"?":"+m:"")+(h<12?"a":"p")};
+  function board(){
+    var w=AV.week,sd=function(o){return addDays(w,0).toLocaleDateString("en-US",o)},L=(S.team||[]).slice().sort(function(a,b){return (a.role==="partner"?0:1)-(b.role==="partner"?0:1)||String(a.name||a.email).localeCompare(String(b.name||b.email))});
+    var head='<div class="bar"><h1>Team</h1><div class="wkn"><button class="btn line" type="button" data-aw="-1" aria-label="Earlier week">\u2190</button><b>Week of '+sd({month:"short",day:"numeric"})+'</b><button class="btn line" type="button" data-aw="1" aria-label="Later week">\u2192</button></div></div>';
+    if(!AV.rows||!S.team)return head+'<div class="boot">Loading</div>';
+    if(!L.length)return head+'<div class="empty"><h2>No one yet</h2><p>Send your onboarding link from Settings. As people join and set their week, it shows here.</p><button class="btn" type="button" data-stab="onb">Open onboarding</button></div>';
+    return head+'<p class="hintp">Each person sets their own week in their portal. Changes show here right away.</p><div class="avwrap"><table class="avt"><thead><tr><th scope="col">Who</th>'+WD.map(function(d,i){var x=addDays(w,i);return '<th scope="col">'+x.toLocaleDateString("en-US",{weekday:"short"})+'<small>'+x.toLocaleDateString("en-US",{month:"numeric",day:"numeric"})+'</small></th>'}).join("")+'</tr></thead><tbody>'
+      +L.map(function(m){var a=AV.rows.find(function(x){return x.email===m.email});return '<tr><th scope="row">'+E(m.name||m.email.split("@")[0])+'<small>'+E(roleName(m.role))+(a&&a.note?" \u00b7 "+E(a.note):"")+'</small></th>'+WD.map(function(d){var x=a&&a.days&&a.days[d];return !a?'<td class="na">\u2014</td>':x&&x.on?'<td class="on">'+hm(x.from)+"\u2013"+hm(x.to)+'</td>':'<td class="off">Off</td>'}).join("")+'</tr>'}).join("")+'</tbody></table></div><p class="hintp">A dash means they haven\u2019t sent that week yet.</p>';
   }
 
   /* ---- Data ---- */
@@ -335,8 +401,10 @@
     var ac=$(".acct");if(ac&&ac.open&&!t.closest(".acct"))ac.open=false;
     if(t.classList.contains("scrim")){close();return}
     if(!b)return;var d=b.dataset;
-    if(d.view){S.view=d.area==="pipe"?S.lastPipe||"mkt":d.view;S.q="";T.pw=null;draw();window.scrollTo(0,0);if(S.view==="settings"){ST.link="";loadConn();loadTeam()}}
-    else if(d.stab){ST.tab=d.stab;draw()}
+    if(d.view){S.view=d.area==="pipe"?S.lastPipe||"mkt":d.view;S.q="";T.pw=null;draw();window.scrollTo(0,0);if(S.view==="settings"){ST.link="";loadConn();loadTeam();if(ST.tab==="onb")loadOnb()}if(S.view==="team"){loadTeam();loadAvail()}}
+    else if(d.stab){ST.tab=d.stab;if(S.view!=="settings"){S.view="settings";loadConn();loadTeam()}draw();if(d.stab==="onb")loadOnb()}
+    else if(d.ob)obDo(d,b)
+    else if(d.aw){AV.week=ymd(addDays(AV.week,7*d.aw));AV.rows=null;draw();loadAvail()}
     else if(d.conn)connDo(d.conn);
     else if(d.gn)gSel(d.gn);
     else if("gclose" in d)gSel(null);
@@ -365,7 +433,11 @@
     if(e.target.id==="pf"){var p=$("#np");if(p.value.length<8)return toast("Use 8 or more characters");db.auth.updateUser({password:p.value}).then(function(r){if(r.error)return toast("Couldn't change it: "+r.error.message);p.value="";toast("Password changed")})}
   });
   document.addEventListener("input",function(e){if(e.target.id==="q"){S.q=e.target.value;draw()}});
-  document.addEventListener("change",function(e){if(e.target.id==="impf"){var f=e.target.files[0];e.target.value="";once(function(){return importFile(f)})}});
+  document.addEventListener("change",function(e){var t=e.target,d=t.dataset;
+    if(d.trole){var em=d.trole,nr=t.value;db.rpc("biz_member_role",{p_email:em,p_role:nr}).then(function(r){toast(r.error?(r.error.message||"That didn\u2019t save"):"Position changed");loadTeam()})}
+    else if(d.os!=null&&OB.draft){var s=OB.draft[+d.os],o=d.of!=null?s.fields[+d.of]:s;o[d.k]=t.type==="checkbox"?t.checked:t.value}
+    if(e.target.id==="impf"){var f=e.target.files[0];e.target.value="";once(function(){return importFile(f)})}});
+  document.addEventListener("input",function(e){var t=e.target,d=t.dataset;if(d.os!=null&&OB.draft&&t.type!=="checkbox"){var s=OB.draft[+d.os],o=d.of!=null?s.fields[+d.of]:s;o[d.k]=t.value}});
   document.addEventListener("keydown",function(e){if(e.key==="Escape")close();
     if(e.key==="Tab"&&S.open){var a=Array.from(document.querySelectorAll(".sheet button,.sheet a,.sheet input,.sheet select")),f=a[0],l=a[a.length-1];if(e.shiftKey&&document.activeElement===f){e.preventDefault();l.focus()}else if(!e.shiftKey&&document.activeElement===l){e.preventDefault();f.focus()}}});
   var dr=null;
@@ -381,6 +453,7 @@
     var h=await db.rpc("my_home");if(h.error){S.err="Check your connection.";draw();return}
     var home=h.data.home,ask=new URLSearchParams(location.search).get("b");
     if(home==="yuzu"||home==="none"||(home==="all"&&!ask)){location.replace("/login.html");return}
+    if(h.data.portal){location.replace("/partner.html");return}
     S.biz=home==="all"?ask:home;
     var bz=await db.from("businesses").select("id,name,short,settings").eq("id",S.biz).maybeSingle();
     if(bz.error){S.err="Check your connection.";draw();return}
@@ -392,7 +465,7 @@
     $("#menu").innerHTML='<p>'+E(s.user.email)+'<br>'+E(h.data.label)+'</p>'+(h.data.home==="all"?'<button class="btn line sw" type="button" data-switch>Switch business</button>':'')+'<button class="btn line" type="button" data-view="settings">Settings</button><button class="btn line" type="button" id="out">Sign out</button>';
     if(h.data.home==="all")$("#switch").hidden=false;
     $("#hdr").hidden=false;await load();loadTeam();
-    var tm;db.channel("biz-"+S.biz).on("postgres_changes",{event:"*",schema:"public",table:"biz_leads",filter:"business=eq."+S.biz},function(){clearTimeout(tm);tm=setTimeout(load,400)}).subscribe();
+    var tm;db.channel("biz-"+S.biz).on("postgres_changes",{event:"*",schema:"public",table:"biz_leads",filter:"business=eq."+S.biz},function(){clearTimeout(tm);tm=setTimeout(load,400)}).on("postgres_changes",{event:"*",schema:"public",table:"biz_avail",filter:"business=eq."+S.biz},function(){if(S.view==="team")loadAvail()}).subscribe();
     document.addEventListener("visibilitychange",function(){if(!document.hidden)load()});
   })();
 })();

@@ -179,3 +179,21 @@ label.btn{cursor:pointer}
 .subtabs span{margin-left:6px;font-size:13px;font-weight:600;background:var(--fill);border-radius:999px;padding:1px 7px;color:var(--ink)}
 .nav button svg{width:18px;height:18px;flex:none}.nav button{display:inline-flex;align-items:center;gap:8px}
 @media(max-width:760px){.subtabs{gap:20px;margin:-4px -16px 18px;padding:0 16px}}
+
+/* Settings > Onboarding and the Team availability board */
+.linkbox{border:2px solid var(--ink);border-radius:14px;padding:10px 14px;font-weight:600;overflow-wrap:anywhere;user-select:all}
+.tadd .act{display:flex;gap:8px;flex-wrap:wrap}
+.ostep{border:1px solid var(--hair);border-radius:16px;padding:14px;display:grid;gap:12px}
+.oh{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:end}.oh>b{font-size:22px;padding-bottom:8px}.otype{color:var(--soft);font-size:14px;padding-bottom:10px}
+.oh .ta,.trow .ta{display:flex;gap:6px;align-items:center}.oh .btn.line{min-width:42px;padding:0}.oh .btn:disabled{opacity:.3;cursor:default}
+.oq{display:grid;grid-template-columns:minmax(0,1fr) 150px auto auto;gap:12px;align-items:end;background:var(--fill);border-radius:12px;padding:10px 12px}.oq .f input,.oq .f select{background:none}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;cursor:pointer;padding-bottom:8px}.chk input{width:18px;height:18px;accent-color:#000}
+.rsel{min-height:38px;border:0;border-bottom:2px solid var(--line);background:none;font:inherit;max-width:100%}
+.odet{background:var(--fill);padding:14px 16px;border-bottom:1px solid var(--hair);display:grid;gap:6px}.odet h3{font-size:18px;margin-top:8px}
+.ans{display:grid}.ans dt{color:var(--soft);font-size:14px;margin-top:8px}.ans dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.wkn{display:flex;align-items:center;gap:10px}.wkn .btn{min-width:42px;padding:0}
+.avwrap{overflow-x:auto;border-top:2px solid var(--ink)}
+.avt{width:100%;border-collapse:collapse;min-width:720px}.avt th,.avt td{padding:12px 8px;border-bottom:1px solid var(--hair);text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.avt thead th{font-weight:600;font-size:15px}.avt th small{display:block;font-weight:400;font-size:13px;color:var(--soft);white-space:normal}
+.avt th[scope=row],.avt thead th:first-child{text-align:left}.avt td.on{font-weight:700}.avt td.off,.avt td.na{color:var(--soft)}
+@media(max-width:760px){.oh{grid-template-columns:auto minmax(0,1fr)}.oq{grid-template-columns:1fr}}
