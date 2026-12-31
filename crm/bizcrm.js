@@ -119,6 +119,7 @@
     if(!S.rows){m.innerHTML='<div class="boot">'+(S.err?'<div class="empty"><h2>Couldn\'t load your leads</h2><p>'+E(S.err)+'</p><button class="btn" type="button" data-retry>Try again</button></div>':"Loading")+'</div>';return}
     m.innerHTML=(inPipe(S.view)?subnav():"")+(S.view==="sched"?sched():S.view==="cust"?cust():S.view==="deals"?deals():S.view==="imp"?imported():S.view==="graph"?graph():S.view==="team"?board():S.view==="settings"?settings():pipe(PIPES[S.view]?S.view:"mkt"));
     if(S.view==="graph"&&$("#gc"))gKick();
+    if(S.view==="settings"&&ST.tab==="onb")grow();
     if(f){var q=$("#q");if(q){q.focus();q.setSelectionRange(pos,pos)}}
   }
 
@@ -286,14 +287,47 @@
      through after they make their account (partner.html runs them). Steps live in biz_onboard.steps: "questions" steps with
      their own fields, and a "w9" step. Below that, everyone who joined through the link and what they sent in.
      The W-9 tax ID only comes back from the database for this business's admin (function biz_w9_get). ---- */
-  var OB={row:null,draft:null,people:null,open:null,w9:{},err:false},rid=function(p){return p+Math.random().toString(36).slice(2,8)};
-  var obLink=function(){return location.origin+"/partner.html?c="+OB.row.code};
+  /* PDF pages on screen (pdf.js, loaded only when a document is opened). Used to place the signature spot on an agreement. */
+  var PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/";
+  function pdfjs(){return window.pdfjsLib?Promise.resolve(window.pdfjsLib):new Promise(function(ok,no){var s=document.createElement("script");s.src=PDFJS+"pdf.min.js";s.onload=function(){window.pdfjsLib.GlobalWorkerOptions.workerSrc=PDFJS+"pdf.worker.min.js";ok(window.pdfjsLib)};s.onerror=no;document.head.appendChild(s)})}
+  async function pdfPages(url,host){var lib=await pdfjs(),doc=await lib.getDocument(url).promise;host.innerHTML="";for(var i=1;i<=doc.numPages;i++){var pg=await doc.getPage(i),vp=pg.getViewport({scale:1.5}),w=document.createElement("div"),c=document.createElement("canvas");w.className="pdfp";w.dataset.page=i;c.width=vp.width;c.height=vp.height;w.appendChild(c);host.appendChild(w);await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise}return doc.numPages}
+  var OB={row:null,draft:null,people:null,open:null,w9:{},err:false,docs:[],signed:[],dv:null,up:null},rid=function(p){return p+Math.random().toString(36).slice(2,8)};
+  var obLink=function(){return (/vercel\.app$/.test(location.hostname)?"https://app.gettwisterai.com":location.origin)+"/partner.html?c="+OB.row.code};
   async function loadOnb(){
-    var a=await Promise.all([db.from("biz_onboard").select("code,steps").eq("business",S.biz).maybeSingle(),db.from("biz_partners").select("*").eq("business",S.biz).order("created_at",{ascending:false})]);
-    OB.err=!!(a[0].error||a[1].error);if(!OB.err){OB.row=a[0].data;OB.people=a[1].data;if(!OB.draft&&OB.row)OB.draft=JSON.parse(JSON.stringify(OB.row.steps||[]))}
+    var a=await Promise.all([db.from("biz_onboard").select("code,steps").eq("business",S.biz).maybeSingle(),db.from("biz_partners").select("*").eq("business",S.biz).order("created_at",{ascending:false}),db.from("biz_docs").select("*").eq("business",S.biz).order("version",{ascending:false}),db.from("biz_signed").select("email,doc_id,name,signed_at").eq("business",S.biz)]);
+    OB.err=!!(a[0].error||a[1].error||a[2].error||a[3].error);if(!OB.err){OB.docs=a[2].data;OB.signed=a[3].data;OB.row=a[0].data;OB.people=a[1].data;if(!OB.draft&&OB.row)OB.draft=JSON.parse(JSON.stringify(OB.row.steps||[]))}
     if(S.view==="settings"&&ST.tab==="onb")draw()
   }
-  var obDone=function(p,s){return s.type==="questions"?!!(p.answers||{})[s.id]:s.type==="w9"?!!p.w9_at:true};
+  var docsOf=function(k){return OB.docs.filter(function(d){return d.key===k})},docKeys=function(){var seen={};return OB.docs.filter(function(d){if(seen[d.key])return false;seen[d.key]=1;return true})};
+  var sigOf=function(e,k){var ids=docsOf(k).map(function(d){return d.id});return OB.signed.find(function(g){return g.email===e&&ids.indexOf(g.doc_id)>-1})};
+  var obDone=function(p,s){return s.type==="questions"?!!(p.answers||{})[s.id]:s.type==="w9"?!!p.w9_at:s.type==="document"?!!sigOf(p.email,s.doc):true};
+  function docsPanel(){
+    var K=docKeys(),dt=function(t){return when(t,{month:"short",day:"numeric",year:"numeric"})};
+    return '<section class="tadd" style="max-width:none"><h2>Documents</h2><p class="hintp">Agreements people sign during onboarding. Upload a PDF, name it, and click where the signature goes. Upload a new version any time: the old ones are kept, and anyone new signs the latest.</p>'
+      +(K.length?'<div class="list">'+K.map(function(d){var V=docsOf(d.key),n=OB.signed.filter(function(g){return V.some(function(v){return v.id===g.doc_id})}).length;
+        return '<div class="trow"><span><b>'+E(d.name)+'</b><small>Version '+d.version+' \u00b7 uploaded '+E(dt(d.created_at))+' \u00b7 '+(d.sig?"signature on page "+d.sig.page:"no signature spot yet")+' \u00b7 '+pl(n,"signature")+'</small></span><span>'+(V.length>1?'<button class="lnk" type="button" data-ob="vers" data-k="'+d.key+'">'+(OB.vers===d.key?"Hide":"Show")+' '+pl(V.length-1,"older version")+'</button>':"")+'</span><span class="ta"><button class="btn'+(d.sig?" line":"")+'" type="button" data-ob="place" data-id="'+d.id+'">'+(d.sig?"Move signature":"Place signature")+'</button><button class="btn line" type="button" data-ob="newver" data-k="'+d.key+'">New version</button><button class="btn line" type="button" data-ob="rename" data-k="'+d.key+'">Rename</button>'+(n?"":'<button class="btn bad" type="button" data-ob="rmdoc" data-k="'+d.key+'">Remove</button>')+'</span></div>'
+          +(OB.vers===d.key?V.slice(1).map(function(v){return '<div class="trow old"><span>Version '+v.version+'<small>uploaded '+E(dt(v.created_at))+'</small></span><span></span><span class="ta"><button class="btn line" type="button" data-ob="viewdoc" data-id="'+v.id+'">View</button></span></div>'}).join(""):"")}).join("")+'</div>':'<p class="hintp">No documents yet.</p>')
+      +'<div class="act"><label class="btn" for="docf">Upload a document</label><input id="docf" type="file" accept="application/pdf,.pdf" hidden></div></section>';
+  }
+  async function docUpload(f){
+    var k=OB.up;OB.up=null;if(!f)return;if(f.type!=="application/pdf"&&!/\.pdf$/i.test(f.name))return toast("Upload a PDF file");if(f.size>15e6)return toast("That file is too big. Keep it under 15 MB.");
+    var prev=k?docsOf(k)[0]:null,name=prev?prev.name:prompt("Name this document",f.name.replace(/\.pdf$/i,""));if(!name||!name.trim())return;
+    var path=S.biz+"/"+(crypto.randomUUID?crypto.randomUUID():rid("d")+Date.now())+".pdf",u=await db.storage.from("biz-docs").upload(path,f,{contentType:"application/pdf"});
+    if(u.error)return toast("That didn\u2019t upload. Check your connection and try again.");
+    var row={business:S.biz,name:name.trim().slice(0,120),path:path,version:prev?prev.version+1:1};if(prev){row.key=prev.key;row.sig=prev.sig}
+    var r=await db.from("biz_docs").insert(row).select();if(r.error||!r.data.length)return toast("That didn\u2019t save");
+    await loadOnb();toast(prev?"Version "+row.version+" uploaded. Check the signature spot still fits.":"Uploaded. Now place the signature.");docView(r.data[0].id,true);
+  }
+  async function docView(id,place){
+    var d=OB.docs.find(function(x){return x.id===id});if(!d)return;var s=await db.storage.from("biz-docs").createSignedUrl(d.path,900);if(s.error)return toast("Couldn\u2019t open the document");
+    if(!place){window.open(s.data.signedUrl,"_blank","noopener");return}
+    OB.dv={id:id,spot:d.sig?Object.assign({},d.sig):null};var v=document.createElement("div");v.id="docv";v.className="scrim";
+    v.innerHTML='<div class="sheet docv" role="dialog" aria-modal="true" aria-label="Place the signature"><header><h2>'+E(d.name)+'</h2><button class="btn" type="button" data-ob="saveplace">Save</button><button class="btn line" type="button" data-ob="closeplace">Close</button></header><p class="hintp" style="padding:10px 24px 0">Click the spot on the page where the Sign here button should go.</p><div class="body pdfh" id="pdfh"><div class="boot">Loading the document</div></div></div>';
+    document.body.appendChild(v);document.documentElement.style.overflow="hidden";
+    try{await pdfPages(s.data.signedUrl,$("#pdfh"));mark()}catch(e){$("#pdfh").innerHTML='<p class="warn">Couldn\u2019t show this PDF here. <a href="'+E(s.data.signedUrl)+'" target="_blank" rel="noopener">Open it in a new tab</a>.</p>'}
+  }
+  function mark(){var o=$("#docv .sigm");if(o)o.remove();var sp=OB.dv&&OB.dv.spot,pg=sp&&$('#docv .pdfp[data-page="'+sp.page+'"]');if(!pg)return;var m=document.createElement("span");m.className="sigm";m.textContent="Sign here";m.style.left=sp.x*100+"%";m.style.top=sp.y*100+"%";pg.appendChild(m)}
+  function closeView(){var v=$("#docv");if(v)v.remove();OB.dv=null;document.documentElement.style.overflow=""}
   function onboard(){
     if(OB.err)return '<p class="warn">Couldn\u2019t load onboarding. Check your connection.</p><div><button class="btn line" type="button" data-stab="onb">Try again</button></div>';
     if(!OB.row||!OB.draft)return '<p class="hintp">Loading</p>';
@@ -301,12 +335,13 @@
     return '<section class="tadd"><h2>Onboarding link</h2><p class="hintp">Send this to someone you\u2019re bringing on. They make their own account with their email and a password, go through the steps below, then land straight in their portal to set their weekly availability. They never see the CRM.</p>'
       +'<p class="linkbox">'+E(obLink())+'</p><div class="act"><button class="btn" type="button" data-ob="copy">Copy link</button><a class="btn line" href="mailto:?subject='+encodeURIComponent("Your "+S.name+" onboarding link")+'&body='+encodeURIComponent(msg)+'">Email it</a><a class="btn line" href="sms:?&body='+encodeURIComponent(msg)+'">Text it</a><button class="btn line" type="button" data-ob="newlink">Make a new link</button></div></section>'
       +'<section class="tadd"><h2>Steps</h2><p class="hintp">What people do after making their account, in this order. Changes apply to anyone who hasn\u2019t finished that step yet.</p>'
-      +(D.map(function(s,i){return '<div class="ostep"><div class="oh"><b>'+(i+1)+'</b><label class="f">Step name<input data-os="'+i+'" data-k="title" maxlength="60" value="'+E(s.title||"")+'"></label><span class="otype">'+(s.type==="w9"?"W-9 form":"Questions")+'</span><span class="ta"><button class="btn line" type="button" data-ob="up" data-i="'+i+'" aria-label="Move up"'+(i?"":" disabled")+'>\u2191</button><button class="btn line" type="button" data-ob="down" data-i="'+i+'" aria-label="Move down"'+(i<D.length-1?"":" disabled")+'>\u2193</button><button class="btn bad" type="button" data-ob="rmstep" data-i="'+i+'">Remove</button></span></div>'
-        +(s.type==="questions"?(s.fields||[]).map(function(f,j){return '<div class="oq"><label class="f">Question<input data-os="'+i+'" data-of="'+j+'" data-k="label" maxlength="200" value="'+E(f.label||"")+'"></label><label class="f">Answer<select data-os="'+i+'" data-of="'+j+'" data-k="type"><option value="text"'+(f.type==="text"?" selected":"")+'>Short answer</option><option value="long"'+(f.type==="long"?" selected":"")+'>Long answer</option><option value="yesno"'+(f.type==="yesno"?" selected":"")+'>Yes or no</option></select></label><label class="chk"><input type="checkbox" data-os="'+i+'" data-of="'+j+'" data-k="required"'+(f.required?" checked":"")+'><span>Required</span></label><button class="btn bad" type="button" data-ob="rmq" data-i="'+i+'" data-j="'+j+'">Remove</button></div>'}).join("")+'<div><button class="btn line" type="button" data-ob="addq" data-i="'+i+'">Add a question</button></div>':'<p class="hintp">The on-screen W-9: name, tax classification, address, tax ID and a typed signature. The tax ID is stored encrypted.</p>')+'</div>'}).join("")||'<p class="hintp">No steps. People would land in their portal right after making an account.</p>')
-      +'<div class="act"><button class="btn line" type="button" data-ob="addstep">Add a questions step</button>'+(hasW9?"":'<button class="btn line" type="button" data-ob="addw9">Add the W-9 step</button>')+'<button class="btn" type="button" data-ob="save">Save steps</button></div><p class="hintp">Coming next: agreement steps from documents you upload, with the signature placed where you want it.</p></section>'
+      +(D.map(function(s,i){return '<div class="ostep"><div class="oh"><b>'+(i+1)+'</b><label class="f">Step name<input data-os="'+i+'" data-k="title" maxlength="60" value="'+E(s.title||"")+'"></label><span class="otype">'+(s.type==="w9"?"W-9 form":s.type==="document"?"Agreement":"Questions")+'</span><span class="ta"><button class="btn line" type="button" data-ob="up" data-i="'+i+'" aria-label="Move up"'+(i?"":" disabled")+'>\u2191</button><button class="btn line" type="button" data-ob="down" data-i="'+i+'" aria-label="Move down"'+(i<D.length-1?"":" disabled")+'>\u2193</button><button class="btn bad" type="button" data-ob="rmstep" data-i="'+i+'">Remove</button></span></div>'
+        +(s.type==="questions"?(s.fields||[]).map(function(f,j){return '<div class="oq"><label class="f">Question<textarea rows="1" data-os="'+i+'" data-of="'+j+'" data-k="label" maxlength="400">'+E(f.label||"")+'</textarea></label><label class="f">Answer<select data-os="'+i+'" data-of="'+j+'" data-k="type"><option value="text"'+(f.type==="text"?" selected":"")+'>Short answer</option><option value="long"'+(f.type==="long"?" selected":"")+'>Long answer</option><option value="yesno"'+(f.type==="yesno"?" selected":"")+'>Yes or no</option></select></label><label class="chk"><input type="checkbox" data-os="'+i+'" data-of="'+j+'" data-k="required"'+(f.required?" checked":"")+'><span>Required</span></label><button class="btn bad" type="button" data-ob="rmq" data-i="'+i+'" data-j="'+j+'">Remove</button></div>'}).join("")+'<div><button class="btn line" type="button" data-ob="addq" data-i="'+i+'">Add a question</button></div>':s.type==="document"?'<label class="f">Document to sign<select data-os="'+i+'" data-k="doc"><option value="">Pick a document</option>'+docKeys().map(function(d){return '<option value="'+d.key+'"'+(s.doc===d.key?" selected":"")+'>'+E(d.name)+(d.sig?"":" (no signature spot yet)")+'</option>'}).join("")+'</select></label><p class="hintp">They read the document, press Sign here, and type their name. You see who signed, when, and which version.</p>':'<p class="hintp">The on-screen W-9: name, tax classification, address, tax ID and a typed signature. The tax ID is stored encrypted.</p>')+'</div>'}).join("")||'<p class="hintp">No steps. People would land in their portal right after making an account.</p>')
+      +'<div class="act"><button class="btn line" type="button" data-ob="addstep">Add a questions step</button>'+(hasW9?"":'<button class="btn line" type="button" data-ob="addw9">Add the W-9 step</button>')+'<button class="btn line" type="button" data-ob="adddoc">Add an agreement step</button><button class="btn" type="button" data-ob="save">Save steps</button></div></section>'+docsPanel()
       +'<section class="tadd" style="max-width:none"><h2>People</h2>'+((OB.people||[]).length?'<div class="list">'+OB.people.map(function(p){var m=(S.team||[]).find(function(x){return x.email===p.email})||{},n=steps.filter(function(s){return obDone(p,s)}).length,op=OB.open===p.email,w=OB.w9[p.email];
           return '<div class="trow"><span><b>'+E(m.name||p.email.split("@")[0])+'</b><small>'+E(p.email)+(p.phone?" \u00b7 "+E(phone(p.phone)):"")+'</small></span><span>'+(n>=steps.length?"Finished":n+" of "+steps.length+" steps done")+'<small>Joined '+E(when(p.created_at,{month:"short",day:"numeric",year:"numeric"}))+'</small></span><span class="ta"><button class="btn line" type="button" data-ob="open" data-e="'+E(p.email)+'">'+(op?"Hide":"View")+'</button></span></div>'
             +(op?'<div class="odet">'+steps.map(function(s){if(s.type==="w9")return '<h3>'+E(s.title)+'</h3>'+(!p.w9_at?'<p class="hintp">Not done yet.</p>':w?'<dl class="ans"><dt>Name</dt><dd>'+E(w.form.name)+'</dd>'+(w.form.business?'<dt>Business name</dt><dd>'+E(w.form.business)+'</dd>':"")+'<dt>Tax classification</dt><dd>'+E(w.form.classification)+'</dd><dt>Address</dt><dd>'+E([w.form.address,w.form.city,w.form.zip].filter(Boolean).join(", "))+'</dd><dt>'+E(w.form.tin_type||"Tax ID")+'</dt><dd>'+E(w.tin)+'</dd><dt>Signed</dt><dd>'+E(w.signed_name)+', '+E(when(w.signed_at))+'</dd></dl>':'<p class="hintp">Signed '+E(when(p.w9_at,{month:"short",day:"numeric",year:"numeric"}))+'.</p><div><button class="btn line" type="button" data-ob="w9" data-e="'+E(p.email)+'">Show the W-9</button></div>');
+              if(s.type==="document"){var g=sigOf(p.email,s.doc),gd=g&&OB.docs.find(function(x){return x.id===g.doc_id});return '<h3>'+E(s.title)+'</h3>'+(g?'<p>Signed as <b>'+E(g.name)+'</b>, '+E(when(g.signed_at))+(gd?' \u00b7 '+E(gd.name)+', version '+gd.version+' <button class="lnk" type="button" data-ob="viewdoc" data-id="'+gd.id+'">View document</button>':"")+'</p>':'<p class="hintp">Not signed yet.</p>')}
               var a=(p.answers||{})[s.id];return '<h3>'+E(s.title)+'</h3>'+(a?'<dl class="ans">'+(s.fields||[]).map(function(f){return '<dt>'+E(f.label)+'</dt><dd>'+E(a[f.id]||"\u2014")+'</dd>'}).join("")+'</dl>':'<p class="hintp">Not done yet.</p>')}).join("")+'</div>':"")}).join("")+'</div>'
         :'<p class="hintp">No one has joined through the link yet.</p>')+'</section>';
   }
@@ -315,6 +350,14 @@
     if(k==="copy"){try{await navigator.clipboard.writeText(obLink());toast("Link copied")}catch(e){toast("Couldn\u2019t copy. Select the link and copy it.")}return}
     if(k==="newlink"){if(!confirm("Make a new link? The old one stops working for anyone who hasn\u2019t made their account yet."))return;var a=new Uint8Array(9);crypto.getRandomValues(a);var c=Array.from(a).map(function(x){return x.toString(16).padStart(2,"0")}).join("");var r=await db.from("biz_onboard").update({code:c,updated_at:new Date().toISOString()}).eq("business",S.biz).select("code");if(r.error||!r.data.length)return toast("That didn\u2019t save");OB.row.code=c;toast("New link made");return draw()}
     if(k==="open"){OB.open=OB.open===d.e?null:d.e;return draw()}
+    if(k==="vers"){OB.vers=OB.vers===d.k?null:d.k;return draw()}
+    if(k==="viewdoc")return docView(d.id);
+    if(k==="place")return docView(d.id,true);
+    if(k==="closeplace")return closeView();
+    if(k==="saveplace"){if(!OB.dv.spot)return toast("Click the page where the signature goes first");var sp=await db.from("biz_docs").update({sig:OB.dv.spot}).eq("id",OB.dv.id).select("id");if(sp.error||!sp.data.length)return toast("That didn\u2019t save");closeView();toast("Signature spot saved");return loadOnb()}
+    if(k==="newver"){OB.up=d.k;$("#docf").click();return}
+    if(k==="rename"){var cur=docsOf(d.k)[0],nn=prompt("Rename this document",cur.name);if(!nn||!nn.trim())return;var rn=await db.from("biz_docs").update({name:nn.trim().slice(0,120)}).eq("key",d.k).select("id");if(rn.error)return toast("That didn\u2019t save");return loadOnb()}
+    if(k==="rmdoc"){if(OB.row.steps.concat(D).some(function(s){return s.doc===d.k}))return toast("Take it out of the steps first, then save");if(!confirm("Remove this document and its versions?"))return;var V=docsOf(d.k),rd=await db.from("biz_docs").delete().eq("key",d.k).select("id");if(rd.error||!rd.data.length)return toast("Couldn\u2019t remove it");db.storage.from("biz-docs").remove(V.map(function(v){return v.path}));toast("Removed");return loadOnb()}
     if(k==="w9"){var w=await db.rpc("biz_w9_get",{p_email:d.e});if(w.error||!w.data)return toast("Couldn\u2019t load the W-9");OB.w9[d.e]=w.data;return draw()}
     if(k==="up"||k==="down"){var n=i+(k==="up"?-1:1),x=D[i];D[i]=D[n];D[n]=x}
     else if(k==="rmstep"){if(!confirm("Remove this step?"))return;D.splice(i,1)}
@@ -322,9 +365,11 @@
     else if(k==="addq"){D[i].fields=D[i].fields||[];D[i].fields.push({id:rid("f"),label:"",type:"text",required:true})}
     else if(k==="addstep")D.push({id:rid("s"),type:"questions",title:"",fields:[{id:rid("f"),label:"",type:"text",required:true}]});
     else if(k==="addw9")D.push({id:"w9",type:"w9",title:"W-9"});
+    else if(k==="adddoc"){if(!OB.docs.length)return toast("Upload a document first, below");D.push({id:rid("s"),type:"document",title:"Agreement",doc:docKeys().length===1?docKeys()[0].key:""})}
     else if(k==="save"){
       var bad=D.find(function(s){return !String(s.title||"").trim()||(s.type==="questions"&&(!(s.fields||[]).length||s.fields.some(function(f){return !String(f.label||"").trim()})))});
       if(bad)return toast("Give every step a name and every question its wording");
+      var nd=D.find(function(s){return s.type==="document"&&!(s.doc&&docsOf(s.doc)[0]&&docsOf(s.doc)[0].sig)});if(nd)return toast("Each agreement step needs a document with its signature placed");
       var r2=await db.from("biz_onboard").update({steps:D,updated_at:new Date().toISOString()}).eq("business",S.biz).select("steps");
       if(r2.error||!r2.data.length)return toast("That didn\u2019t save. Check your connection.");OB.row.steps=JSON.parse(JSON.stringify(D));toast("Steps saved");
     }
@@ -433,12 +478,15 @@
     if(e.target.id==="pf"){var p=$("#np");if(p.value.length<8)return toast("Use 8 or more characters");db.auth.updateUser({password:p.value}).then(function(r){if(r.error)return toast("Couldn't change it: "+r.error.message);p.value="";toast("Password changed")})}
   });
   document.addEventListener("input",function(e){if(e.target.id==="q"){S.q=e.target.value;draw()}});
+  document.addEventListener("click",function(e){var pg=OB.dv&&e.target.closest&&e.target.closest("#docv .pdfp");if(!pg)return;var b=pg.getBoundingClientRect();OB.dv.spot={page:+pg.dataset.page,x:+((e.clientX-b.left)/b.width).toFixed(4),y:+((e.clientY-b.top)/b.height).toFixed(4)};mark()});
+  var grow=function(){document.querySelectorAll(".oq textarea").forEach(function(x){x.style.height="auto";x.style.height=x.scrollHeight+"px"})};
   document.addEventListener("change",function(e){var t=e.target,d=t.dataset;
+    if(t.id==="docf"){var df=t.files[0];t.value="";once(function(){return docUpload(df)});return}
     if(d.trole){var em=d.trole,nr=t.value;db.rpc("biz_member_role",{p_email:em,p_role:nr}).then(function(r){toast(r.error?(r.error.message||"That didn\u2019t save"):"Position changed");loadTeam()})}
     else if(d.os!=null&&OB.draft){var s=OB.draft[+d.os],o=d.of!=null?s.fields[+d.of]:s;o[d.k]=t.type==="checkbox"?t.checked:t.value}
     if(e.target.id==="impf"){var f=e.target.files[0];e.target.value="";once(function(){return importFile(f)})}});
-  document.addEventListener("input",function(e){var t=e.target,d=t.dataset;if(d.os!=null&&OB.draft&&t.type!=="checkbox"){var s=OB.draft[+d.os],o=d.of!=null?s.fields[+d.of]:s;o[d.k]=t.value}});
-  document.addEventListener("keydown",function(e){if(e.key==="Escape")close();
+  document.addEventListener("input",function(e){var t=e.target,d=t.dataset;if(d.os!=null&&OB.draft&&t.type!=="checkbox"){var s=OB.draft[+d.os],o=d.of!=null?s.fields[+d.of]:s;o[d.k]=t.value;if(t.tagName==="TEXTAREA"){t.style.height="auto";t.style.height=t.scrollHeight+"px"}}});
+  document.addEventListener("keydown",function(e){if(e.key==="Escape"){if(OB.dv)return closeView();close()}
     if(e.key==="Tab"&&S.open){var a=Array.from(document.querySelectorAll(".sheet button,.sheet a,.sheet input,.sheet select")),f=a[0],l=a[a.length-1];if(e.shiftKey&&document.activeElement===f){e.preventDefault();l.focus()}else if(!e.shiftKey&&document.activeElement===l){e.preventDefault();f.focus()}}});
   var dr=null;
   document.addEventListener("dragstart",function(e){var c=e.target.closest&&e.target.closest(".card");if(c){dr=c.dataset.id;c.classList.add("drag");e.dataTransfer.setData("text/plain",dr)}});

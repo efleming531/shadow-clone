@@ -197,3 +197,11 @@ label.btn{cursor:pointer}
 .avt thead th{font-weight:600;font-size:15px}.avt th small{display:block;font-weight:400;font-size:13px;color:var(--soft);white-space:normal}
 .avt th[scope=row],.avt thead th:first-child{text-align:left}.avt td.on{font-weight:700}.avt td.off,.avt td.na{color:var(--soft)}
 @media(max-width:760px){.oh{grid-template-columns:auto minmax(0,1fr)}.oq{grid-template-columns:1fr}}
+
+/* Documents: the signature-placement viewer, and long questions that wrap in the steps editor */
+.oq textarea{resize:none;overflow:hidden;font-family:inherit;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;display:block}
+.trow.old{background:var(--fill);color:var(--soft)}
+.docv{width:min(980px,100%)}.docv header .btn{flex:none}
+.pdfh{background:var(--fill);display:grid;gap:14px;justify-items:center;padding:16px}
+.pdfp{position:relative;max-width:100%;box-shadow:0 0 0 1px var(--hair);background:#fff;cursor:crosshair}.pdfp canvas{display:block;max-width:100%;height:auto}
+.sigm{position:absolute;transform:translate(-50%,-50%);background:var(--ink);color:var(--bg);font-weight:700;font-size:14px;border-radius:999px;padding:6px 14px;white-space:nowrap;pointer-events:none}
